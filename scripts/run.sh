@@ -3,7 +3,6 @@
 BASE=$(dirname "$0")
 cd "$BASE/.." || exit
 
-python main.py \
---hull H0000 \
---start 2025-05-24 \
---end 2025-05-24
+
+echo "$VIRTUAL_ENV"
+python main.py --hull H2369 --start 2025-05-11 --end 2025-05-11
