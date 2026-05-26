@@ -1,2 +1,4 @@
+/out
 /logs
+/__pycache__
 .env

@@ -5,4 +5,4 @@ cd "$BASE/.." || exit
 
 
 echo "$VIRTUAL_ENV"
-python main.py --hull H2369 --start 2025-05-11 --end 2025-05-11
+python main.py --hull H2369 --start 2026-01-12 --end 2026-01-12

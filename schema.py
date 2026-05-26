@@ -34,8 +34,13 @@ def _parse_DP(dp_path: str) -> dict:
             "device:DeviceProperty", namespaces=ns
         )
         org_tag = device_prop.find("device:OriginTag", namespaces=ns).text
+        format_type = ch.find("sdd:Property", namespaces=ns).find("sdd:Format", namespaces=ns).find("sdd:Type", namespaces=ns).text
 
-        col_names[local_id] = org_tag
+        # col_names[local_id] = org_tag
+        col_names[local_id] = {
+            "org_tag": org_tag,
+            "data_type": format_type
+        }
 
     return col_names
 

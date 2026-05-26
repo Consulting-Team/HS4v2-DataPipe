@@ -2,10 +2,12 @@
 HS4 2.0 데이터 적재코드
 """
 
+import os
 import polars as pl
 import argparse
 import schema
 import zipfile
+from time import perf_counter
 from pathlib import Path
 from glob import glob
 from config import Config
@@ -14,6 +16,15 @@ from datetime import timedelta, date
 
 logger = None
 config = None
+
+TYPE_MAPPING = {
+    "decimal": pl.Float32,
+    "string": pl.String,
+    "integer": pl.Int32,
+    "boolean": pl.Boolean,
+}
+
+os.environ["POLARS_MAX_THREADS"] = "1"
 
 
 def main():
@@ -25,54 +36,116 @@ def main():
     # 데이터 파일 리스트 가져오기
     df = get_raw_data(dp_map_list)
 
-    print()
 
-
-def get_raw_data(dp_map_list: list[dict[str, str]]) -> pl.DataFrame:
+def get_raw_data(dp_map_list: list[dict[str, str]]) -> pl.DataFrame | None:
     """
     원본 파일로부터 데이터 읽어서 데이터프레임 배열로 반환
     """
+    logger.info(f"👉 Getting raw data.")
+    start_time = perf_counter()
     start = config.start
     end = config.end
     current = start
 
+    dfs = list()
+
     while current <= end:
-        logger.debug(current.strftime("%Y-%m-%d"))
+        # logger.debug(current.strftime("%Y-%m-%d"))
         yyyy = current.strftime("%Y")
         mm = current.strftime("%m")
         dd = current.strftime("%d")
         pattern = f"{config.data_src}/{config.hnum}/{yyyy}/{mm}/{dd}/*.zip"
 
         # zip 파일 리스트
-        files = glob(pattern)
+        files = sorted(glob(pattern))
+        if not files:
+            logger.info(f"   - No data files found on {current.strftime('%Y-%m-%d')}")
+            current += timedelta(days=1)
+            continue
 
-        for file in files[0:2]:
+        # for file in files[0:2]:
+        for file in files:
             with zipfile.ZipFile(file) as zip_file:
                 for csv in zip_file.filelist:
                     fname = csv.filename
-                    extension = Path(fname).suffix
-                    if extension.lower() == ".csv":
-                        df = pl.read_csv(zip_file.open(fname)).filter(
-                            # 모든 값이 null인 행 삭제
-                            ~pl.all_horizontal(pl.all().is_null())
+                    logger.debug(fname)
+                    # extension = Path(fname).suffix
+
+                    if Path(fname).suffix != ".csv":
+                        continue
+
+                    # 메모리 효율을 위해 바이트 스트림 생성
+                    csv_bytes = zip_file.read(fname)
+
+                    # raw 데이터 컬럼 셋
+                    df = pl.read_csv(
+                        csv_bytes, null_values=["null", "NULL", ""],
+                    )
+                    df_cols = set(df.columns)
+
+                    # DP 파일 컬럼 셋
+                    dp_cols = set()
+                    final_dp_map = dict()
+
+                    # 컬럼 이름 역변환
+                    for i, dp_map in enumerate(dp_map_list):
+                        dp_cols.update(set(dp_map.keys()))
+                        final_dp_map.update(dp_map)
+
+                        unmapped_cols = df_cols - dp_cols
+
+                        if unmapped_cols == set():
+                            # logger.debug(f"{i} - break")
+                            break
+
+                    if unmapped_cols:
+                        err_msg = "Columns not in DP file found"
+                        logger.error(err_msg)
+                        for col in sorted(df_cols - dp_cols):
+                            logger.error(f"   - {col}")
+                        raise ValueError(err_msg)
+
+                    # 원본 파일에 있는 컬럼만 추출 (df에 없는 열 이름 변경 시도할 경우 에러 발생)
+                    cleaned_dict = {
+                        key: val.get("org_tag")
+                        for key, val in final_dp_map.items()
+                        if isinstance(val, dict) and key in df_cols
+                    }
+
+                    # 모든 열이 null인 행 삭제 및 컬럼 이름 변경
+                    df_filtered = df.filter(
+                        ~pl.all_horizontal(pl.all().is_null())
+                    ).rename(cleaned_dict)
+
+                    # todo: 스키마 생성
+                    cleaned_schema = {
+                        val.get("org_tag"): TYPE_MAPPING.get(
+                            str(val["data_type"]).lower(), pl.String
                         )
+                        for key, val in final_dp_map.items()
+                        if isinstance(val, dict) and key in df_cols
+                    }
 
-                        df_cols = set(df.columns)
-                        dp_cols = set()
+                    # 스키마 적용
+                    df_casted = df_filtered.cast(cleaned_schema)
 
-                        for dp_map in dp_map_list:
-                            dp_cols.update(set(dp_map))
-
-                            if df_cols - dp_cols == set():
-                                logger.debug("break loop")
-                                break
-                        # 원본 태그 이름으로 변경
+                    # 일괄 concat을 위해 배열 저장
+                    dfs.append(df_casted)
 
         current += timedelta(days=1)
 
-    data_path = config.data_src
+    # 데이터 취합
+    if not dfs:
+        return None
+    combined_df = pl.concat(dfs, how="diagonal")
 
-    return
+    print(f"Elapsed Time: {perf_counter() - start_time:.2f} sec")
+
+    # 테스트 출력
+    # print("테스트 출력 중")
+    # combined_df.write_csv("test.csv")
+
+    return combined_df
 
 
 def parse_args() -> argparse.Namespace:
