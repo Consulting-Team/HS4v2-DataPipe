@@ -5,27 +5,19 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python Debugger: Current File",
+            "name": "Python Debugger: datapipe",
             "type": "debugpy",
             "request": "launch",
             "program": "${file}",
             "console": "integratedTerminal",
-            // "args": [
-            //     "--hull",
-            //     "H2369",
-            //     "--start",
-            //     "2026-05-11",
-            //     "--end",
-            //     "2026-05-11"
-            // ],
             "args": [
                 "--hull",
-                "H2369",
+                "H2564",
                 "--start",
                 "2026-01-12",
                 "--end",
                 "2026-01-12"
             ]
-        }
+        },
     ]
 }
