@@ -2,37 +2,24 @@
 HS4 2.0 데이터 적재코드
 """
 
-import os
 import argparse
 import schema
-import zipfile
 
-# os.environ["POLARS_MAX_THREADS"] = "1"
-import polars as pl
 from time import perf_counter
-from pathlib import Path
-from glob import glob
 from config import Config
 from jm_logger import get_logger
-from datetime import timedelta, date
+from datetime import date
 
 logger = None
 config = None
-
-TYPE_MAPPING = {
-    "decimal": pl.Float32,
-    "string": pl.String,
-    "integer": pl.Int32,
-    "boolean": pl.Boolean,
-}
 
 
 def main():
     config.display()
 
     # DP 맵 리스트 가져오기
-    dp_path = f"{config.dp_src}/{config.hnum}"
-    dp_map_list = schema.get_dp_map(path=dp_path)
+    # dp_path = f"{config.dp_src}/{config.hnum}"
+    # dp_map_list = schema.get_dp_map(path=dp_path)
 
     # 데이터파일 읽기 테스트
     # current = config.start
@@ -41,8 +28,7 @@ def main():
     # dd = current.strftime("%d")
     # df = schema.read_raw_data(f"{config.data_src}/{config.hnum}/{yyyy}/{mm}/{dd}")
     df = schema.read_raw_data(config)
-
-    print()
+    df.write_csv(f"out/{config.hnum}_{config.start.strftime("%Y%m%d")}.csv")
 
 
 # def get_raw_data(dp_map_list: list[dict[str, str]]) -> pl.DataFrame | None:
@@ -167,7 +153,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--end", type=date.fromisoformat, help="End Date (2026-05-12)")
     parser.add_argument(
-        "--columns", type=str, help="Path to the column definition file. (yaml)"
+        "--dp", type=str, help="Path to the DP. (xml)"
     )
     args = parser.parse_args()
 
@@ -191,6 +177,9 @@ def initialize():
 
 
 if __name__ == "__main__":
+    start = perf_counter()
     initialize()
 
     main()
+
+    logger.info(f"{perf_counter() - start:.2f} sec")

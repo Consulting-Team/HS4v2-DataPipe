@@ -12,6 +12,14 @@ from zipfile import ZipFile
 
 logger = getLogger("jm_logger")
 
+TYPE_MAPPING = {
+    "decimal": pl.Float32,
+    "string": pl.String,
+    "integer": pl.Int32,
+    "boolean": pl.Boolean,
+    "datetime": pl.Datetime,
+}
+
 
 def _parse_DP(dp_path: str) -> dict:
     """
@@ -76,45 +84,65 @@ def get_dp_map(path: str) -> list[dict[str, dict[str, str]]]:
 
     for path in dp_list:
         dp_map = _parse_DP(path)
-        dp_map["TimeStamp(all)"] = "ds_timestamp"
+        # dp_map["TimeStamp(all)"] = "ds_timestamp"
+        dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
         dp_dict_list.append(dp_map)
 
     return dp_dict_list
 
 
-def _read_zip_file(path: str, dp_map: dict) -> pl.DataFrame | None:
+def _read_zip_file(path: str, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame | None:
     """
     입력 폴더에서 zip 파일을 읽어 데이터프레임으로 반환
     """
     zip_file = ZipFile(path)
-
     df: pl.DataFrame = None
 
     for csv in zip_file.filelist:
         fname = csv.filename
 
         # 확장자가 .csv인지 확인
-        if Path(fname).suffix != ".csv":
+        if Path(fname).suffix.lower() != ".csv":
             continue
 
-        df = pl.read_csv(zip_file.open(fname))
+        df = pl.read_csv(
+            zip_file.open(fname),
+            null_values=["null", "NULL", ""],
+        )
 
     if df.is_empty():
-        logger.warning(f"   - Empty data: {path}")
+        logger.warning(f"   - Empty data set: {path}")
         return None
 
-    # 컬럼 이름 변경
-    print(dp_map["test"])
+    # raw 데이터 컬럼 셋
+    df_col_set = set(df.columns)
+    dp_col_set = set(dp_map.keys())
+
+    schema = dict()
+
+    # 원본데이터 컬럼이 DP에 정의돼 있는지 확인
+    intersection = df_col_set & dp_col_set
+
+    if not intersection == df_col_set:
+        err_msg = "Following columns are not defined in the DP."
+        logger.error(f"{err_msg}")
+        for col in sorted(df_col_set - intersection):
+            logger.error(f"  - {col}")
+        raise
+
+    # 컬럼 이름 역변환 맵
+    col_map = {ch_id: dp_map[ch_id]["org_tag"] for ch_id in intersection}
+
+    # 스키마 생성
+    schema = {
+        ch_id: TYPE_MAPPING[dp_map[ch_id]["data_type"].lower()]
+        for ch_id in intersection
+    }
+
+    df = df.cast(schema)
+    df = df.rename(col_map)
 
     return df
-
-
-# def _rename_cols(df: pl.DataFrame) -> pl.DataFrame:
-#     """
-#     입력된 데이터프레임 컬럼 이름 변경
-#     """
-
-#     return
 
 
 def read_raw_data(config: Config) -> pl.DataFrame:
@@ -128,6 +156,11 @@ def read_raw_data(config: Config) -> pl.DataFrame:
     end = config.end
     current = start
 
+    # DP 파일 읽기
+    dp_map = _parse_DP(config.dp_path)
+    # TimeStamp(all)컬럼은 DP 파일에 정의되지 않음
+    dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
+
     while current <= end:
         logger.debug(f"  - {current.strftime("%Y-%m-%d")}")
         yyyy = current.strftime("%Y")
@@ -139,12 +172,18 @@ def read_raw_data(config: Config) -> pl.DataFrame:
         zip_files = glob(pattern)
 
         # csv 파일 읽기
-        bound_func = partial(_read_zip_file, dp_map={"test": "item"})
-        with ThreadPoolExecutor(max_workers=32) as executor:
+        bound_func = partial(_read_zip_file, dp_map=dp_map)
+        with ThreadPoolExecutor(max_workers=64) as executor:
+            # with ThreadPoolExecutor(max_workers=1) as executor:
             df_list = list(executor.map(bound_func, zip_files))
 
         current += timedelta(days=1)
 
+    df = pl.concat(df_list, how="diagonal")
+
+    # 모든 열이 null인 행 삭제
+    df_filtered = df.filter(~pl.all_horizontal(pl.all().is_null()))
+
     logger.debug(f"  - elapsed time: {perf_counter() - start_time:.2f} sec")
 
-    return
+    return df_filtered
