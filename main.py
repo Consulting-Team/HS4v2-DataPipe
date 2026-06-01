@@ -4,11 +4,13 @@ HS4 2.0 데이터 적재코드
 
 import argparse
 import schema
-
+from glob import glob
 from time import perf_counter
 from config import Config
 from jm_logger import get_logger
 from datetime import date
+from jm_schema import load_csv_from_zips
+
 
 logger = None
 config = None
@@ -18,17 +20,15 @@ def main():
     config.display()
 
     # DP 맵 리스트 가져오기
-    # dp_path = f"{config.dp_src}/{config.hnum}"
     # dp_map_list = schema.get_dp_map(path=dp_path)
+    # zip 파일 목록
+    load_csv_from_zips(config)
 
     # 데이터파일 읽기 테스트
-    # current = config.start
-    # yyyy = current.strftime("%Y")
-    # mm = current.strftime("%m")
-    # dd = current.strftime("%d")
-    # df = schema.read_raw_data(f"{config.data_src}/{config.hnum}/{yyyy}/{mm}/{dd}")
-    df = schema.read_raw_data(config)
-    df.write_csv(f"out/{config.hnum}_{config.start.strftime("%Y%m%d")}.csv")
+    # df = schema.read_raw_data(config)
+    # df.write_csv(f"out/{config.hnum}_{config.start.strftime("%Y%m%d")}.csv")
+
+#------------------------------------------------------------------------------------------------------#
 
 
 # def get_raw_data(dp_map_list: list[dict[str, str]]) -> pl.DataFrame | None:

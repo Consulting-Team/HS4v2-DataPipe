@@ -6,6 +6,7 @@ import polars as pl
 from zipfile import ZipFile
 from glob import glob
 from concurrent.futures import ThreadPoolExecutor
+from jm_schema import sum_as_string
 
 
 def read_csv(path: str) -> pl.DataFrame | None:
@@ -40,5 +41,9 @@ if __name__ == "__main__":
     print("program started")
 
     main()
+
+    # pyo3 테스트
+    result = sum_as_string(5, 3)
+    print(result)
 
     print("program ended")
