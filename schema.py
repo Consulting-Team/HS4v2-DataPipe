@@ -4,7 +4,7 @@ from time import perf_counter
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
 from config import Config
 from glob import glob
 from logging import getLogger
@@ -21,7 +21,7 @@ TYPE_MAPPING = {
 }
 
 
-def _parse_DP(dp_path: str) -> dict:
+def parse_DP(dp_path: str) -> dict:
     """
     DP 파일 파싱해서 반환
     """
@@ -62,33 +62,33 @@ def _parse_DP(dp_path: str) -> dict:
     return col_names
 
 
-def _get_dps(path: str) -> list[str]:
-    """
-    DP 파일 리스트 경로 (내림차순)정렬해서 가져오기
-    """
-    pattern = f"{path}/*.xml"
-    dp_list = sorted(glob(pattern), reverse=True)
+# def _get_dps(path: str) -> list[str]:
+#     """
+#     DP 파일 리스트 경로 (내림차순)정렬해서 가져오기
+#     """
+#     pattern = f"{path}/*.xml"
+#     dp_list = sorted(glob(pattern), reverse=True)
 
-    logger.info(f"👉 Getting DP files from the '{path}'.")
-    logger.info(f"   - {len(dp_list)} DP files were found.")
+#     logger.info(f"👉 Getting DP files from the '{path}'.")
+#     logger.info(f"   - {len(dp_list)} DP files were found.")
 
-    return dp_list
+#     return dp_list
 
 
-def get_dp_map(path: str) -> list[dict[str, dict[str, str]]]:
-    """
-    {"local_id": {"org_tag": , "data_type": } dict 배열 반환
-    """
-    dp_dict_list = list()
-    dp_list = _get_dps(path)
+# def get_dp_map(path: str) -> list[dict[str, dict[str, str]]]:
+#     """
+#     {"local_id": {"org_tag": , "data_type": } dict 배열 반환
+#     """
+#     dp_dict_list = list()
+#     dp_list = _get_dps(path)
 
-    for path in dp_list:
-        dp_map = _parse_DP(path)
-        # dp_map["TimeStamp(all)"] = "ds_timestamp"
-        dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
-        dp_dict_list.append(dp_map)
+#     for path in dp_list:
+#         dp_map = parse_DP(path)
+#         # dp_map["TimeStamp(all)"] = "ds_timestamp"
+#         dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
+#         dp_dict_list.append(dp_map)
 
-    return dp_dict_list
+#     return dp_dict_list
 
 
 def _read_zip_file(path: str, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame | None:
@@ -145,7 +145,7 @@ def _read_zip_file(path: str, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame
     return df
 
 
-def read_raw_data(config: Config) -> pl.DataFrame:
+def read_raw_data(config: Config, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame:
     """
     입력 폴더에서 원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
@@ -157,7 +157,7 @@ def read_raw_data(config: Config) -> pl.DataFrame:
     current = start
 
     # DP 파일 읽기
-    dp_map = _parse_DP(config.dp_path)
+    # dp_map = parse_DP(config.dp_path)
     # TimeStamp(all)컬럼은 DP 파일에 정의되지 않음
     dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
 
@@ -173,8 +173,7 @@ def read_raw_data(config: Config) -> pl.DataFrame:
 
         # csv 파일 읽기
         bound_func = partial(_read_zip_file, dp_map=dp_map)
-        with ThreadPoolExecutor(max_workers=64) as executor:
-            # with ThreadPoolExecutor(max_workers=1) as executor:
+        with ProcessPoolExecutor(max_workers=8) as executor:
             df_list = list(executor.map(bound_func, zip_files))
 
         current += timedelta(days=1)
