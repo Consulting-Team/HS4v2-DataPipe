@@ -1292,6 +1292,7 @@ dependencies = [
  "pyo3-polars",
  "rayon",
  "serde",
+ "thiserror 2.0.18",
  "zip",
 ]
 

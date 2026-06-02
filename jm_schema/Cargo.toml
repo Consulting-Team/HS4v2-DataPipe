@@ -16,4 +16,5 @@ pyo3 = { version = "0.27.0", features = ["chrono"] }
 pyo3-polars = "0.26.0"
 rayon = "1.12.0"
 serde = { version = "1.0.228", features = ["derive"] }
+thiserror = "2.0.18"
 zip = "8.6.0"

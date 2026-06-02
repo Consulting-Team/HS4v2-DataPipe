@@ -8,7 +8,7 @@ from time import perf_counter
 from config import Config
 from jm_logger import get_logger
 from datetime import date
-# from jm_schema import 
+from jm_schema import load_csv_from_zips
 
 logger = None
 config = None
@@ -23,7 +23,8 @@ def main():
     # 테이블 존재여부 확인 및 생성
 
     # 데이터파일 읽기 테스트
-    df = schema.read_raw_data(config, dp_map=dp_map)
+    # df = schema.read_raw_data(config, dp_map=dp_map)
+    load_csv_from_zips(config)
 
     # Azure 오브젝트 스토리지에 parquet로 저장
 
@@ -33,7 +34,7 @@ def main():
 
     # 임시 테이블 / parquet 삭제
 
-    df.write_csv(f"out/{config.hnum}_{config.start.strftime("%Y%m%d")}.csv")
+    # df.write_csv(f"out/{config.hnum}_{config.start.strftime("%Y%m%d")}.csv")
 
 
 def parse_args() -> argparse.Namespace:

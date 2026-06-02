@@ -3,4 +3,5 @@
 BASE=$(dirname "$0")
 cd "$BASE/.." || exit
 
+export CARGO_TARGET_DIR="target"
 maturin develop
