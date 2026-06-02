@@ -2,5 +2,4 @@
 /logs
 /__pycache__
 /pyo3-example
-/jm_schema/target
 .env
