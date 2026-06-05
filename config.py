@@ -9,23 +9,30 @@ load_dotenv()
 
 @dataclass
 class Config:
-    hnum: str | None = "H0000"
-    start: date | None = None
-    end: date | None = None
-    # columns: str = "resources/yaml/columns.yaml"
-    dp_path: str | None = None
+    hnum: str = None
+    start: date = None
+    end: date = None
+    dp_path: str = None
+    db_name: str = None
 
     data_src: str = os.getenv("DATA_SRC")
-    # dp_src: str = os.getenv("DP_SRC")
+    impala_host: str = os.getenv("IMPALA_HOST")
+    impala_port: int = os.getenv("IMPALA_PORT")
+    impala_user: str = os.getenv("IMPALA_USER")
+    impala_pwd: str = os.getenv("IMPALA_PWD")
+    abfs_acc_name: str = os.getenv("ABFS_ACC_NAME")
+    abfs_key: str = os.getenv("ABFS_KEY")
+    abfs_protocol: str = os.getenv("ABFS_PROTOCOL")
+    abfs_container: str = os.getenv("ABFS_CONTAINER")
 
     @classmethod
     def from_args(cls, args) -> "Config":
         return cls(
-            hnum=args.hull if args.hull is not None else cls.hnum,
-            start=args.start if args.start is not None else cls.start,
-            end=args.end if args.end is not None else cls.end,
-            # columns = args.columns if args.columns is not None else cls.columns,
-            dp_path = args.dp if args.dp is not None else cls.dp_path,
+            hnum=args.hull, 
+            start=args.start,
+            end=args.end, 
+            dp_path = args.dp,
+            db_name = args.db_name
         )
 
     def display(self):
@@ -39,3 +46,10 @@ class Config:
         logger.info(f"   - {'Data Source':<{space}}: {self.data_src}")
         logger.info(f"   - {'DP Path':<{space}}: {self.dp_path}")
         logger.info(f"   - {'Working Directory':<{space}}: {os.getcwd()}")
+        logger.info(f"   - {'Impala Host':<{space}}: {self.impala_host}")
+        logger.info(f"   - {'Impala Port':<{space}}: {self.impala_port}")
+        logger.info(f"   - {'Impala User':<{space}}: {self.impala_user}")
+        logger.info(f"   - {'ABFS Account Name':<{space}}: {self.abfs_acc_name}")
+        logger.info(f"   - {'ABFS Protocol':<{space}}: {self.abfs_protocol}")
+        logger.info(f"   - {'ABFS Container':<{space}}: {self.abfs_container}")
+        logger.info(f"   - {'Database Name':<{space}}: {self.db_name}")

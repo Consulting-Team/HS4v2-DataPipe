@@ -8,7 +8,9 @@ from time import perf_counter
 from config import Config
 from jm_logger import get_logger
 from datetime import date
-from jm_schema import load_csv_from_zips
+from connections.impala_conn import ImpalaConn
+
+# from jm_schema import load_csv_from_zips
 
 logger = None
 config = None
@@ -17,14 +19,21 @@ config = None
 def main():
     config.display()
 
+    # impalaDB 연결
+    impala_conn = ImpalaConn(config)
+
     # DP 파싱
     dp_map = schema.parse_DP(config.dp_path)
 
     # 테이블 존재여부 확인 및 생성
+    db_name = config.db_name
+    table_name = f"{config.hnum}_timeseries"
+    if not impala_conn.table_exists(db_name=db_name, table_name=table_name):
+        schema.create_table(config, dp_map)
 
     # 데이터파일 읽기 테스트
     # df = schema.read_raw_data(config, dp_map=dp_map)
-    load_csv_from_zips(config)
+    # load_csv_from_zips(config) # pyo3
 
     # Azure 오브젝트 스토리지에 parquet로 저장
 
@@ -39,12 +48,20 @@ def main():
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Data extraction from raw data file.")
-    parser.add_argument("--hull", type=str, help="Hull Number (H0000)")
+    parser.add_argument("--hull", type=str, required=True, help="Hull Number (H0000)")
     parser.add_argument(
-        "--start", type=date.fromisoformat, help="Start Date (2026-05-11)"
+        "--start",
+        type=date.fromisoformat,
+        required=True,
+        help="Start Date (2026-05-11)",
     )
-    parser.add_argument("--end", type=date.fromisoformat, help="End Date (2026-05-12)")
-    parser.add_argument("--dp", type=str, help="Path to the DP. (xml)")
+    parser.add_argument(
+        "--end", type=date.fromisoformat, required=True, help="End Date (2026-05-12)"
+    )
+    parser.add_argument("--dp", type=str, required=True, help="Path to the DP. (xml)")
+    parser.add_argument(
+        "--db_name", type=str, required=True, help="The name of Database"
+    )
     args = parser.parse_args()
 
     return args

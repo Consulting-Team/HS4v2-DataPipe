@@ -4,7 +4,7 @@ from time import perf_counter
 from datetime import timedelta
 from functools import partial
 from pathlib import Path
-from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from config import Config
 from glob import glob
 from logging import getLogger
@@ -19,6 +19,14 @@ TYPE_MAPPING = {
     "boolean": pl.Boolean,
     "datetime": pl.Datetime,
 }
+
+
+def create_table(db_name: str, table_name: str, dp_map: dict):
+    logger.warning(
+        f"⚠️ Create a new table since {db_name}.{table_name} does not exist."
+    )
+
+    return
 
 
 def parse_DP(dp_path: str) -> dict:
