@@ -9,8 +9,8 @@ from config import Config
 from jm_logger import get_logger
 from datetime import date
 from connections.impala_conn import ImpalaConn
-
-# from jm_schema import load_csv_from_zips
+import jm_schema
+import polars as pl
 
 logger = None
 config = None
@@ -19,17 +19,27 @@ config = None
 def main():
     config.display()
 
-    # impalaDB 연결
-    impala_conn = ImpalaConn(config)
+    # 데이터가 적재될 database와 table 이름 정의
+    db_name = config.db_name
+    table_name = f"{config.hnum}_timeseries"
 
     # DP 파싱
     dp_map = schema.parse_DP(config.dp_path)
+    try:
+        tmp: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
+        tmp.write_csv(f"out/{config.hnum}_DP.csv")
+        
+        print(tmp)
+    except Exception as e:
+        logger.error(e)
+        raise e
+
+    # impalaDB 연결
+    impala_conn = ImpalaConn(config)
 
     # 테이블 존재여부 확인 및 생성
-    db_name = config.db_name
-    table_name = f"{config.hnum}_timeseries"
     if not impala_conn.table_exists(db_name=db_name, table_name=table_name):
-        schema.create_table(config, dp_map)
+        schema.create_table(db_name, table_name, dp_map)
 
     # 데이터파일 읽기 테스트
     # df = schema.read_raw_data(config, dp_map=dp_map)

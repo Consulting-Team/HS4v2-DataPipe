@@ -11,4 +11,7 @@ mod jm_schema {
 
     #[pymodule_export]
     use schema::load_csv_from_zips;
+
+    #[pymodule_export]
+    use schema::parse_dp;
 }

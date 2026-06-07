@@ -20,11 +20,31 @@ TYPE_MAPPING = {
     "datetime": pl.Datetime,
 }
 
+TYPE_MAPPING_IMPALA = {
+    "decimal": "float",
+    "string": "string",
+    "integer": "int",
+    "boolean": "boolean",
+    "timestamp": "timestamp",
+}
+
 
 def create_table(db_name: str, table_name: str, dp_map: dict):
     logger.warning(
-        f"⚠️ Create a new table since {db_name}.{table_name} does not exist."
+        f"⚠️  Create a new table since {db_name}.{table_name} does not exist."
     )
+
+    cols = [
+        f"{col["org_tag"]}    {TYPE_MAPPING_IMPALA[col["data_type"].lower()]}"
+        for col in dp_map.values()
+    ]
+
+    col_str = ",\n".join(sorted(cols))
+
+    sql = f"""
+        CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
+        )
+    """
 
     return
 
@@ -66,6 +86,9 @@ def parse_DP(dp_path: str) -> dict:
 
         # col_names[local_id] = org_tag
         col_names[local_id] = {"org_tag": org_tag, "data_type": format_type}
+
+    # TimeStamp(all)컬럼은 DP 파일에 정의돼있지 않음
+    col_names["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "Timestamp"}
 
     return col_names
 
@@ -166,8 +189,6 @@ def read_raw_data(config: Config, dp_map: dict[str, dict[str, str]]) -> pl.DataF
 
     # DP 파일 읽기
     # dp_map = parse_DP(config.dp_path)
-    # TimeStamp(all)컬럼은 DP 파일에 정의되지 않음
-    dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
 
     while current <= end:
         logger.debug(f"  - {current.strftime("%Y-%m-%d")}")
