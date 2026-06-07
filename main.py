@@ -26,7 +26,8 @@ def main():
     # DP 파싱
     dp_map = schema.parse_DP(config.dp_path)
     try:
-        tmp: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
+        # tmp: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
+        tmp: pl.DataFrame = jm_schema.parse_dp("test.xml")
         tmp.write_csv(f"out/{config.hnum}_DP.csv")
         
         print(tmp)
