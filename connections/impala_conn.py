@@ -6,11 +6,18 @@ from logging import getLogger
 
 logger = getLogger("jm_logger")
 
+TYPE_MAPPING_IMPALA = {
+    "decimal": "float",
+    "string": "string",
+    "integer": "int",
+    "boolean": "boolean",
+    "timestamp": "timestamp",
+}
+
 
 class ImpalaConn:
     def __init__(self, config: Config):
         self.conn = _get_connection(config)
-
 
     def table_exists(self, db_name: str, table_name: str) -> bool:
         """
@@ -18,7 +25,9 @@ class ImpalaConn:
         """
 
         tables = self.show_tables(db_name)
-        result = tables.select(pl.col("name").str.contains(table_name).any()).item()
+        result = tables.select(
+            pl.col("name").str.contains(table_name.lower()).any()
+        ).item()
 
         return result
 
@@ -44,6 +53,83 @@ class ImpalaConn:
         except Exception as e:
             logger.error(f"❌ [impala_conn.show_tables]\n{e}")
             raise e
+
+    def create_table(
+        self, db_name: str, table_name: str, location: str, dp_map: pl.DataFrame
+    ):
+        """
+        Iceberg 테이블 생성
+        """
+        logger.warning(
+            f"⚠️  Create a new table since {db_name}.{table_name} does not exist."
+        )
+
+        dp_map = dp_map.with_columns(
+            pl.col("Type").str.to_lowercase().replace(TYPE_MAPPING_IMPALA, default=None)
+        )
+
+        # 예약어
+        RESERVED_WORDS = [
+            "condition",
+            "primary",
+            "foreign",
+            "type",
+            "user",
+            "group",
+            "order",
+            "select",
+        ]
+
+        cols_str = (
+            dp_map.select(
+                pl.concat_str(
+                    [
+                        pl.when(
+                            pl.col("ImpalaTag").str.to_lowercase().is_in(RESERVED_WORDS)
+                        )
+                        .then(
+                            pl.concat_str(
+                                [pl.lit("`"), pl.col("ImpalaTag"), pl.lit("`")]
+                            )
+                        )
+                        .otherwise(pl.col("ImpalaTag")),
+                        pl.col("Type"),
+                    ],
+                    separator="    ",
+                ).str.join(delimiter=",\n")
+            )
+        ).item()
+
+        cols_str = "ds_timestamp    timestamp,\n" + cols_str
+
+        sql = f"""
+            CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
+                {cols_str}
+            ) 
+            PARTITIONED BY SPEC(YEARS(ds_timestamp))
+            STORED AS ICEBERG
+            LOCATION '{location}'
+            TBLPROPERTIES (
+                'format-version' = '2',
+                'write.format.default' = 'parquet',
+                'write.parquet.compression-codec' = 'snappy',
+                'write.sort.order' = 'ds_timestamp',
+                'write.target-file-size-bytes' = '536870912',
+                'history.expire.max-snapshot-age-ms'='86400000', -- 24시간 이상 된 스냅샷 만료
+                'history.expire.min-snapshots-to-keep'='1'       -- 최소 1개의 최신 스냅샷은 유지
+            )
+        """
+
+        try:
+            cursor = self.conn.cursor()
+            cursor.execute(sql)
+        except Exception as e:
+            logger.error(e)
+        finally: 
+            if cursor:
+                cursor.close()
+
+        return
 
 
 def _get_connection(config: Config) -> HiveServer2Connection:

@@ -20,33 +20,79 @@ TYPE_MAPPING = {
     "datetime": pl.Datetime,
 }
 
-TYPE_MAPPING_IMPALA = {
-    "decimal": "float",
-    "string": "string",
-    "integer": "int",
-    "boolean": "boolean",
-    "timestamp": "timestamp",
-}
+# TYPE_MAPPING_IMPALA = {
+#     "decimal": "float",
+#     "string": "string",
+#     "integer": "int",
+#     "boolean": "boolean",
+#     "timestamp": "timestamp",
+# }
 
 
-def create_table(db_name: str, table_name: str, dp_map: dict):
-    logger.warning(
-        f"⚠️  Create a new table since {db_name}.{table_name} does not exist."
-    )
+# def create_table(db_name: str, table_name: str, location: str, dp_map: pl.DataFrame):
+#     """
+#     Iceberg 테이블 생성
+#     """
+#     logger.warning(
+#         f"⚠️  Create a new table since {db_name}.{table_name} does not exist."
+#     )
 
-    cols = [
-        f"{col["org_tag"]}    {TYPE_MAPPING_IMPALA[col["data_type"].lower()]}"
-        for col in dp_map.values()
-    ]
+#     dp_map = dp_map.with_columns(
+#         pl.col("Type").str.to_lowercase().replace(TYPE_MAPPING_IMPALA, default=None)
+#     )
 
-    col_str = ",\n".join(sorted(cols))
+#     RESERVED_WORDS = [
+#         "condition",
+#         "primary",
+#         "foreign",
+#         "type",
+#         "user",
+#         "group",
+#         "order",
+#         "select",
+#     ]
+#     cols_str = (
+#         dp_map.select(
+#             pl.concat_str(
+#                 # [pl.col("ImpalaTag"), pl.col("Type")], separator="    "
+#                 [
+#                     pl.when(
+#                         pl.col("ImpalaTag").str.to_lowercase().is_in(RESERVED_WORDS)
+#                     )
+#                     .then(
+#                         pl.concat_str([pl.lit("`"), pl.col("ImpalaTag"), pl.lit("`")])
+#                     )
+#                     .otherwise(pl.col("ImpalaTag")),
+#                     pl.col("Type"),
+#                 ],
+#                 separator="    "
+#             ).str.join(delimiter=",\n")
+#         )
+#     ).item()
 
-    sql = f"""
-        CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
-        )
-    """
+#     cols_str = "ds_timestamp    timestamp,\n" + cols_str
 
-    return
+#     sql = f"""
+#         CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
+#             {cols_str}
+#         ) 
+#         PARTITIONED BY SPEC(YEARS(ds_timestamp))
+#         STORED AS ICEBERG
+#         LOCATION '{location}'
+#         TBLPROPERTIES (
+#             'format-version' = '2',
+#             'write.format.default' = 'parquet',
+#             'write.parquet.compression-codec' = 'snappy',
+#             'write.sort.order' = 'ds_timestamp',
+#             'write.target-file-size-bytes' = '536870912',
+#             'history.expire.max-snapshot-age-ms'='86400000', -- 24시간 이상 된 스냅샷 만료
+#             'history.expire.min-snapshots-to-keep'='1'       -- 최소 1개의 최신 스냅샷은 유지
+#         )
+#     """
+
+#     print(sql)
+
+#     return
 
 
 def parse_DP(dp_path: str) -> dict:

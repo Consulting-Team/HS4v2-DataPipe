@@ -25,15 +25,20 @@ class Config:
     abfs_protocol: str = os.getenv("ABFS_PROTOCOL")
     abfs_container: str = os.getenv("ABFS_CONTAINER")
 
+    strg_location = None
+
     @classmethod
     def from_args(cls, args) -> "Config":
         return cls(
-            hnum=args.hull, 
+            hnum=args.hull,
             start=args.start,
-            end=args.end, 
-            dp_path = args.dp,
-            db_name = args.db_name
+            end=args.end,
+            dp_path=args.dp,
+            db_name=args.db_name,
         )
+
+    def get_strg_location(self):
+        return f"abfss://{self.abfs_container}@{self.abfs_acc_name}.dfs.core.windows.net/user/hive/dsme/ds4_pipe_pivot/{self.hnum}"
 
     def display(self):
         space = 18

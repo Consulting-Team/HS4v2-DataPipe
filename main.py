@@ -24,13 +24,8 @@ def main():
     table_name = f"{config.hnum}_timeseries"
 
     # DP 파싱
-    dp_map = schema.parse_DP(config.dp_path)
     try:
-        # tmp: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
-        tmp: pl.DataFrame = jm_schema.parse_dp("test.xml")
-        tmp.write_csv(f"out/{config.hnum}_DP.csv")
-        
-        print(tmp)
+        dp_map: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
     except Exception as e:
         logger.error(e)
         raise e
@@ -40,11 +35,18 @@ def main():
 
     # 테이블 존재여부 확인 및 생성
     if not impala_conn.table_exists(db_name=db_name, table_name=table_name):
-        schema.create_table(db_name, table_name, dp_map)
+        impala_conn.create_table(
+            db_name=db_name,
+            table_name=table_name,
+            location=config.get_strg_location(),
+            dp_map=dp_map,
+        )
 
     # 데이터파일 읽기 테스트
     # df = schema.read_raw_data(config, dp_map=dp_map)
-    # load_csv_from_zips(config) # pyo3
+
+    df: pl.DataFrame = jm_schema.load_csv_from_zips(config, dp_map) # pyo3
+    df.write_csv(f"out/{config.hnum}_data.csv") 
 
     # Azure 오브젝트 스토리지에 parquet로 저장
 

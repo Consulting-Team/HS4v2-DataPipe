@@ -1,0 +1,65 @@
+/home/h1007185/workspace/python/HS4v2-DataPipe/.venv
+[32m2026-06-08 02:12:25 [INFO] --------------------------------------------------------------------------------[0m
+[32m2026-06-08 02:12:25 [INFO] 🔔 Configurations[0m
+[32m2026-06-08 02:12:25 [INFO]    - Hull Number       : H2564[0m
+[32m2026-06-08 02:12:25 [INFO]    - Start Date        : 2025-12-31[0m
+[32m2026-06-08 02:12:25 [INFO]    - End Date          : 2025-12-31[0m
+[32m2026-06-08 02:12:25 [INFO]    - Data Source       : /home/h1007185/sftp/export[0m
+[32m2026-06-08 02:12:25 [INFO]    - DP Path           : resources/H2564/DP_IMO9986116_20251231114902.xml[0m
+[32m2026-06-08 02:12:25 [INFO]    - Working Directory : /home/h1007185/workspace/python/HS4v2-DataPipe[0m
+[32m2026-06-08 02:12:25 [INFO]    - Impala Host       : coordinator-Impala-vw.dw-dsmecdp.kr23-3kok.cloudera.site[0m
+[32m2026-06-08 02:12:25 [INFO]    - Impala Port       : 443[0m
+[32m2026-06-08 02:12:25 [INFO]    - Impala User       : csso_kjfootman[0m
+[32m2026-06-08 02:12:25 [INFO]    - ABFS Account Name : dsmecdpseoul[0m
+[32m2026-06-08 02:12:25 [INFO]    - ABFS Protocol     : abfs://data@dsmecdpseoul.dfs.core.windows.net[0m
+[32m2026-06-08 02:12:25 [INFO]    - ABFS Container    : data[0m
+[32m2026-06-08 02:12:25 [INFO]    - Database Name     : sk[0m
+[36m2026-06-08 02:12:26 [DEBUG] Successfully connected to Impala.[0m
+number of days: 0
+shape: (5, 1_795)
+┌───────────┬───────────┬───────────┬───────────┬───┬───────────┬───────────┬───────────┬──────────┐
+│ TimeStamp ┆ /blueone_ ┆ /blueone_ ┆ /blueone_ ┆ … ┆ /hs4sd_v1 ┆ /hs4sd_v1 ┆ /hs4sd_v1 ┆ /hs4sd_v │
+│ (all)     ┆ tagnative ┆ tagnative ┆ tagnative ┆   ┆ /vap///he ┆ /ww////em ┆ /ws////wa ┆ 1/ws//// │
+│ ---       ┆ /VDR/AIVD ┆ /VDR/GNVT ┆ /VDR/AIVD ┆   ┆ ader/aft_ ┆ cy_fire_p ┆ ter_spray ┆ water_sp │
+│ str       ┆ O3/…      ┆ G/t…      ┆ M1/…      ┆   ┆ c/t…      ┆ p/a…      ┆ _pp…      ┆ ray_pp…  │
+│           ┆ ---       ┆ ---       ┆ ---       ┆   ┆ ---       ┆ ---       ┆ ---       ┆ ---      │
+│           ┆ str       ┆ f64       ┆ str       ┆   ┆ i64       ┆ bool      ┆ bool      ┆ bool     │
+╞═══════════╪═══════════╪═══════════╪═══════════╪═══╪═══════════╪═══════════╪═══════════╪══════════╡
+│ 2025-12-3 ┆ B         ┆ 220.46    ┆ A         ┆ … ┆ 29        ┆ false     ┆ false     ┆ false    │
+│ 1T00:00:0 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 0.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 2025-12-3 ┆ B         ┆ 220.46    ┆ A         ┆ … ┆ 29        ┆ false     ┆ false     ┆ false    │
+│ 1T00:00:1 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 5.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 2025-12-3 ┆ B         ┆ 220.46    ┆ A         ┆ … ┆ 29        ┆ false     ┆ false     ┆ false    │
+│ 1T00:00:3 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 0.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 2025-12-3 ┆ B         ┆ 220.46    ┆ B         ┆ … ┆ 29        ┆ false     ┆ false     ┆ false    │
+│ 1T00:00:4 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 5.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ null      ┆ null      ┆ null      ┆ null      ┆ … ┆ null      ┆ null      ┆ null      ┆ null     │
+└───────────┴───────────┴───────────┴───────────┴───┴───────────┴───────────┴───────────┴──────────┘
+shape: (5, 1_795)
+┌───────────┬───────────┬───────────┬───────────┬───┬───────────┬───────────┬───────────┬──────────┐
+│ TimeStamp ┆ /blueone_ ┆ /blueone_ ┆ /blueone_ ┆ … ┆ /hs4sd_v1 ┆ /hs4sd_v1 ┆ /hs4sd_v1 ┆ /hs4sd_v │
+│ (all)     ┆ tagnative ┆ tagnative ┆ tagnative ┆   ┆ /vap///he ┆ /ww////em ┆ /ws////wa ┆ 1/ws//// │
+│ ---       ┆ /SMARTNAV ┆ /SMARTNAV ┆ /SMARTNAV ┆   ┆ ader/fwd_ ┆ cy_fire_p ┆ ter_spray ┆ water_sp │
+│ str       ┆ I/M…      ┆ I/M…      ┆ I/O…      ┆   ┆ c/t…      ┆ p/a…      ┆ _pp…      ┆ ray_pp…  │
+│           ┆ ---       ┆ ---       ┆ ---       ┆   ┆ ---       ┆ ---       ┆ ---       ┆ ---      │
+│           ┆ f64       ┆ f64       ┆ f64       ┆   ┆ f64       ┆ bool      ┆ bool      ┆ bool     │
+╞═══════════╪═══════════╪═══════════╪═══════════╪═══╪═══════════╪═══════════╪═══════════╪══════════╡
+│ 2025-12-3 ┆ 6.8       ┆ 6.7       ┆ 0.1       ┆ … ┆ 28.200001 ┆ false     ┆ false     ┆ false    │
+│ 1T00:01:4 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 5.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 2025-12-3 ┆ 6.9       ┆ 6.8       ┆ 0.1       ┆ … ┆ 28.200001 ┆ false     ┆ false     ┆ false    │
+│ 1T00:01:3 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 0.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 2025-12-3 ┆ 6.9       ┆ 6.8       ┆ 0.1       ┆ … ┆ 28.200001 ┆ false     ┆ false     ┆ false    │
+│ 1T00:01:1 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 5.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 2025-12-3 ┆ 6.8       ┆ 6.7       ┆ 0.1       ┆ … ┆ 28.200001 ┆ false     ┆ false     ┆ false    │
+│ 1T00:01:0 ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ 0.000000Z ┆           ┆           ┆           ┆   ┆           ┆           ┆           ┆          │
+│ null      ┆ null      ┆ null      ┆ null      ┆ … ┆ null      ┆ null      ┆ null      ┆ null     │
+└───────────┴───────────┴───────────┴───────────┴───┴───────────┴───────────┴───────────┴──────────┘
+[32m2026-06-08 02:12:27 [INFO] 2.39 sec[0m
