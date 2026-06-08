@@ -46,6 +46,7 @@ def main():
     # df = schema.read_raw_data(config, dp_map=dp_map)
 
     df: pl.DataFrame = jm_schema.load_csv_from_zips(config, dp_map) # pyo3
+    print(df)
     df.write_csv(f"out/{config.hnum}_data.csv") 
 
     # Azure 오브젝트 스토리지에 parquet로 저장
