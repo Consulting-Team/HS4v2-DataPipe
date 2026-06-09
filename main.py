@@ -12,7 +12,7 @@ from datetime import date
 from connections.impala_conn import ImpalaConn
 import jm_schema
 
-os.environ["POLARS_MAX_THREADS"] = "32"
+# os.environ["POLARS_MAX_THREADS"] = "32"
 import polars as pl
 
 logger = None
