@@ -26,6 +26,7 @@ def main():
     # DP 파싱
     try:
         dp_map: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
+        # dp_map = schema.parse_DP(config.dp_path)
     except Exception as e:
         logger.error(e)
         raise e
