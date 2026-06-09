@@ -17,7 +17,8 @@ TYPE_MAPPING = {
     "string": pl.String,
     "integer": pl.Int32,
     "boolean": pl.Boolean,
-    "datetime": pl.Datetime,
+    # "datetime": pl.Datetime,
+    "timestamp": pl.Datetime(time_unit="ms"),
 }
 
 # TYPE_MAPPING_IMPALA = {
@@ -75,7 +76,7 @@ TYPE_MAPPING = {
 #     sql = f"""
 #         CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
 #             {cols_str}
-#         ) 
+#         )
 #         PARTITIONED BY SPEC(YEARS(ds_timestamp))
 #         STORED AS ICEBERG
 #         LOCATION '{location}'
@@ -168,7 +169,7 @@ def parse_DP(dp_path: str) -> dict:
 #     return dp_dict_list
 
 
-def _read_zip_file(path: str, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame | None:
+def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
     """
     입력 폴더에서 zip 파일을 읽어 데이터프레임으로 반환
     """
@@ -187,42 +188,67 @@ def _read_zip_file(path: str, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame
             null_values=["null", "NULL", ""],
         )
 
-    if df.is_empty():
+    if df is None or df.is_empty():
         logger.warning(f"   - Empty data set: {path}")
         return None
 
     # raw 데이터 컬럼 셋
     df_col_set = set(df.columns)
-    dp_col_set = set(dp_map.keys())
+    dp_col_set = set(dp_df["LocalID"])
 
-    schema = dict()
+    # dp_map에는 있지만 현재 df에는 없는 누락된 컬럼 계산
+    missing_cols = dp_col_set - df_col_set
 
-    # 원본데이터 컬럼이 DP에 정의돼 있는지 확인
-    intersection = df_col_set & dp_col_set
+    # 누락된 컬럼 데이터프레임에 추가
+    if missing_cols:
+        df = df.with_columns([pl.lit(None).alias(col) for col in missing_cols])
 
-    if not intersection == df_col_set:
-        err_msg = "Following columns are not defined in the DP."
-        logger.error(f"{err_msg}")
-        for col in sorted(df_col_set - intersection):
-            logger.error(f"  - {col}")
-        raise
+    # 컬럼 재정렬
 
     # 컬럼 이름 역변환 맵
-    col_map = {ch_id: dp_map[ch_id]["org_tag"] for ch_id in intersection}
+    rename_dict = dict(zip(dp_df["LocalID"], dp_df["ImpalaTag"]))
 
-    # 스키마 생성
-    schema = {
-        ch_id: TYPE_MAPPING[dp_map[ch_id]["data_type"].lower()]
-        for ch_id in intersection
+    current_df_cols = set(df.columns)
+    safe_rename_dict = {
+        old: new
+        for old, new in rename_dict.items()
+        if old in current_df_cols and new is not None
     }
+    safe_rename_dict["TimeStamp(all)"] = "ds_timestamp"
 
-    df = df.cast(schema)
-    df = df.rename(col_map)
+    df = df.rename(safe_rename_dict).drop_nulls(subset=["ds_timestamp"])
+
+    # col_map = {ch_id: dp_map[ch_id]["org_tag"] for ch_id in intersection}
+
+    # 데이터프레임 타입 적용
+    type_dict = dict(zip(dp_df["ImpalaTag"], dp_df["Type"]))
+    type_dict["ds_timestamp"] = "TimeStamp"
+
+    current_df_cols = set(df.columns)
+    cast_expressions = []
+    for col_name, type_str in type_dict.items():
+        if col_name not in current_df_cols or type_str is None:
+            continue
+
+        pl_type = TYPE_MAPPING.get(type_str.lower())
+
+        if pl_type:
+            cast_expressions.append(pl.col(col_name).cast(pl_type))
+
+    if cast_expressions:
+        df = df.with_columns(cast_expressions)
+
+    # 열 정렬
+    target_order = ["ds_timestamp"] + [col for col in dp_df["ImpalaTag"] if col is not None]
+    # current_df_cols = set(df.columns)
+    final_order = [col for col in target_order if col in current_df_cols]
+
+    df = df.select(final_order)
 
     return df
 
 
-def read_raw_data(config: Config, dp_map: dict[str, dict[str, str]]) -> pl.DataFrame:
+def read_raw_data(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
     """
     입력 폴더에서 원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
@@ -247,17 +273,14 @@ def read_raw_data(config: Config, dp_map: dict[str, dict[str, str]]) -> pl.DataF
         zip_files = glob(pattern)
 
         # csv 파일 읽기
-        bound_func = partial(_read_zip_file, dp_map=dp_map)
-        with ProcessPoolExecutor(max_workers=8) as executor:
+        bound_func = partial(_read_zip_file, dp_df=dp_map)
+        with ProcessPoolExecutor(max_workers=32) as executor:
             df_list = list(executor.map(bound_func, zip_files))
 
         current += timedelta(days=1)
 
     df = pl.concat(df_list, how="diagonal")
 
-    # 모든 열이 null인 행 삭제
-    df_filtered = df.filter(~pl.all_horizontal(pl.all().is_null()))
-
     logger.debug(f"  - elapsed time: {perf_counter() - start_time:.2f} sec")
 
-    return df_filtered
+    return df
