@@ -8,7 +8,7 @@ echo "$VIRTUAL_ENV"
 
 python main.py \
 --hull H2564 \
---start 2026-05-26 \
+--start 2026-05-15 \
 --end   2026-05-26 \
 --dp "resources/H2564/DP_IMO9986116_20251231114902.xml" \
 --db_name sk

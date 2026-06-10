@@ -30,19 +30,75 @@ class ImpalaConn:
     def __init__(self, config: Config):
         self.conn = _get_connection(config)
 
-    def merge_tables(
-        self, source_table_name: str, target_db_name: str, target_table_name: str
-    ):
+    def merge_tables(self, param: dict[str, any]):
         """
         - source 위치의 테이블을 target 테이블에 병합
         """
+        conn = self.conn
+        source_db_name: str = param["source_db_name"]
+        source_table_name: str = param["source_table_name"]
+        target_db_name: str = param["target_db_name"]
+        target_table_name: str = param["target_table_name"]
+
         logger.info(
             f"👉 Merge 'tmp.{source_table_name}' to '{target_db_name}.{target_table_name}'"
         )
 
-        print(source_table_name)
-        print(target_db_name)
-        print(target_table_name)
+        try:
+            with conn.cursor() as cursor:
+                # 열 이름으로 병합
+                cursor.execute("SET PARQUET_FALLBACK_SCHEMA_RESOLUTION=name")
+
+                # source 테이블 칼럼 셋
+                sql = f"""
+                    DESCRIBE {source_db_name}.{source_table_name};
+                """
+                cursor.execute(sql)
+                rows = cursor.fetchall()
+                column_names = [desc[0] for desc in cursor.description]
+
+                df = pl.DataFrame(rows, schema=column_names, orient="row")
+                source_cols = set(df["name"])
+
+                # target 테이블 칼럼 셋
+                sql = f"""
+                    DESCRIBE {target_db_name}.{target_table_name};
+                """
+                cursor.execute(sql)
+                rows = cursor.fetchall()
+                column_names = [desc[0] for desc in cursor.description]
+
+                df = pl.DataFrame(rows, schema=column_names, orient="row")
+                target_cols = set(df["name"])
+
+                # source / target 테이블 공통 컬럼
+                # col_set = source_cols & target_cols
+                col_set = list()
+                for col in source_cols & target_cols:
+                    if col in RESERVED_WORDS:
+                        col = f"`{col}`"
+                    col_set.append(col)
+
+                col_str = ",\n".join(col_set)
+
+                # 공통 컬럼만 값 삽입
+                sql = f"""
+                    MERGE INTO {target_db_name}.{target_table_name} TARGET
+                    USING tmp.{source_table_name} AS SOURCE
+                    ON TARGET.ds_timestamp = SOURCE.ds_timestamp
+                    WHEN MATCHED THEN
+                        UPDATE SET
+                            {',\n\t'.join([f"TARGET.{col} = SOURCE.{col}" for col in col_set])}
+                    WHEN NOT MATCHED THEN
+                        INSERT ({col_str})
+                        VALUES ({',\n\t'.join([f"SOURCE.{col}" for col in col_set])})
+                """
+
+                cursor.execute(sql)
+
+        except Exception as e:
+            logger.error(f"❌ {e}")
+            raise e
 
         return
 
@@ -106,7 +162,9 @@ class ImpalaConn:
         try:
             with conn.cursor() as cursor:
                 cursor.execute(sql)
-                print("drop table")
+                # logger.debug(
+                #     f"  - The table '{db_name}.{table_name}' has been dropped."
+                # )
 
         except Exception as e:
             logger.error(f"❌ [impalaConn.drop_table]\n{e}")

@@ -171,7 +171,12 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
 
         # zip 파일 목록
         zip_files = glob(pattern)
-        zip_files = zip_files[0:2]  # 테스트 용
+
+        if not zip_files:
+            logger.warning(f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd} Skip to next date")
+            current += timedelta(days=1)
+            continue
+        # zip_files = zip_files[0:2]  # 테스트 용
 
         # csv 파일 읽기
         bound_func = partial(_read_zip_file, dp_df=dp_map)
@@ -203,7 +208,7 @@ def create_temporary_table(
         config.get_strg_location()
     )  # abfss://data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/ds4_pipe_pivot/H0000
 
-    #
+    #? 병렬화 가능?
     for date, df in data:
         # 테이블 이름 - h0000_20260610
         table_name = f"{config.hnum.lower()}_{date}"
@@ -218,7 +223,7 @@ def create_temporary_table(
         file_path = f"{location}/{fname}"
 
         # 임시 파일 경로가 있을 경우 삭제
-        abfs_conn.remove_dirs(path=location)
+        abfs_conn.remove_dirs(path=file_path)
 
         # 임시 테이블이 있을 경우 삭제
         impala_conn.drop_table(table_name=table_name)
@@ -236,9 +241,18 @@ def create_temporary_table(
 
         # 테이블 병합
         impala_conn.merge_tables(
-            source_table_name=table_name,
-            target_table_name=get_target_table_name(config.hnum),
-            target_db_name=config.db_name,
+            {
+                "source_db_name": "tmp",
+                "source_table_name": table_name,
+                "target_db_name": config.db_name,
+                "target_table_name": get_target_table_name(config.hnum),
+            }
         )
+
+        # 임시 데이터 파일 삭제
+        # abfs_conn.remove_dirs(path=file_path)
+
+        # 임시 테이블 삭제
+        impala_conn.drop_table(table_name=table_name)
 
     return
