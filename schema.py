@@ -239,7 +239,9 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
         df = df.with_columns(cast_expressions)
 
     # 열 정렬
-    target_order = ["ds_timestamp"] + [col for col in dp_df["ImpalaTag"] if col is not None]
+    target_order = ["ds_timestamp"] + [
+        col for col in dp_df["ImpalaTag"] if col is not None
+    ]
     # current_df_cols = set(df.columns)
     final_order = [col for col in target_order if col in current_df_cols]
 
@@ -258,9 +260,6 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
     start = config.start
     end = config.end
     current = start
-
-    # DP 파일 읽기
-    # dp_map = parse_DP(config.dp_path)
 
     while current <= end:
         logger.debug(f"  - {current.strftime("%Y-%m-%d")}")

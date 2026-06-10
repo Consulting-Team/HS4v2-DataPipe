@@ -1,8 +1,12 @@
 #![allow(non_snake_case)]
-mod schema;
 mod error;
+mod schema;
 
+use mimalloc::MiMalloc;
 use pyo3::prelude::*;
+
+#[global_allocator]
+static GLOBAL: MiMalloc = MiMalloc;
 
 /// A Python module implemented in Rust.
 #[pymodule]

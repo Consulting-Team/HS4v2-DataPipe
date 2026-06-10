@@ -12,47 +12,62 @@ from datetime import date
 from connections.impala_conn import ImpalaConn
 import jm_schema
 
-# os.environ["POLARS_MAX_THREADS"] = "32"
+os.environ["POLARS_MAX_THREADS"] = "32"
 import polars as pl
 
 logger = None
 config = None
 
-def with_python(config: Config):
-    start = perf_counter()
+
+def with_python(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
+    """
+    파이썬 polars + ProcessPoolExecutor를 이용한 데이터파일 파싱
+    """
 
     try:
-        dp_map: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
-        # dp_map = schema.parse_DP(dp_path=config.dp_path)
+        start = perf_counter()
+
+        # 데이터파일 파싱
+        df = schema.read_raw_data(config, dp_map=dp_map)
+
+        print(f"Elapsed Time: {perf_counter() - start:.2f} sec")
+
+        return df
     except Exception as e:
         logger.error(e)
         raise e
 
-    df = schema.read_raw_data(config, dp_map=dp_map)
-    print(df)
-    df.write_csv(f"out/{config.hnum}_python3.csv")
 
-    print(f"Elapsed Time: {perf_counter() - start:.2f} sec")
-
-    return
-
-def with_pyo3(config: Config):
-    # PYO3 모듈을 이요한 데이터 처리
-    start = perf_counter()
+def with_pyo3(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
+    """
+    PYO3를 이용한 데이터파일 파싱
+    """
 
     try:
-        dp_map: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
+        start = perf_counter()
+
+        # 데이터파일 파싱
+        df: pl.DataFrame = jm_schema.load_csv_from_zips(config, dp_map)  # pyo3
+
+        print(f"Elapsed Time: {perf_counter() - start:.2f} sec")
+
+        return df
     except Exception as e:
         logger.error(e)
         raise e
 
-    df: pl.DataFrame = jm_schema.load_csv_from_zips(config, dp_map)  # pyo3
-    print(df)
-    df.write_csv(f"out/{config.hnum}_pyo3.csv")
 
-    print(f"Elapsed Time: {perf_counter() - start:.2f} sec")
+def parse_DP(path: str) -> pl.DataFrame:
+    """
+    DP 파일 데이터프레임으로 파싱해서 반환
+    """
+    try:
+        dp_df = jm_schema.parse_dp(path)
 
-    return
+        return dp_df
+    except Exception as e:
+        logger.error(e)
+        raise e
 
 
 def main():
@@ -62,31 +77,26 @@ def main():
     db_name = config.db_name
     table_name = f"{config.hnum}_timeseries"
 
-    # DP 파싱
-    # try:
-    #     dp_map: pl.DataFrame = jm_schema.parse_dp(config.dp_path)
-    #     # dp_map = schema.parse_DP(config.dp_path)
-    # except Exception as e:
-    #     logger.error(e)
-    #     raise e
-
     # impalaDB 연결
     impala_conn = ImpalaConn(config)
 
+    # DP 데이터프레임으로 파싱
+    dp_df = parse_DP(config.dp_path)
+
     # 테이블 존재여부 확인 및 생성
-    # if not impala_conn.table_exists(db_name=db_name, table_name=table_name):
-    #     impala_conn.create_table(
-    #         db_name=db_name,
-    #         table_name=table_name,
-    #         location=config.get_strg_location(),
-    #         dp_map=dp_map,
-    #     )
+    if not impala_conn.table_exists(db_name=db_name, table_name=table_name):
+        impala_conn.create_table(
+            db_name=db_name,
+            table_name=table_name,
+            location=config.get_strg_location(),
+            dp_map=dp_df,
+        )
 
     # 데이터파일 읽기 테스트
     # df = schema.read_raw_data(config, dp_map=dp_map)
 
-    with_pyo3(config=config)
-    # with_python(config=config)
+    # with_pyo3(config=config)
+    with_python(config=config, dp_map=dp_df)
 
     # Azure 오브젝트 스토리지에 parquet로 저장
 
