@@ -19,39 +19,36 @@ logger = None
 config = None
 
 
-def with_python(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
+def parse_data_files(
+    config: Config, dp_map: pl.DataFrame, opt: int = 0
+) -> tuple[str, pl.DataFrame]:
     """
-    파이썬 polars + ProcessPoolExecutor를 이용한 데이터파일 파싱
-    """
-
-    try:
-        start = perf_counter()
-
-        # 데이터파일 파싱
-        df = schema.read_raw_data(config, dp_map=dp_map)
-
-        print(f"Elapsed Time: {perf_counter() - start:.2f} sec")
-
-        return df
-    except Exception as e:
-        logger.error(e)
-        raise e
-
-
-def with_pyo3(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
-    """
-    PYO3를 이용한 데이터파일 파싱
+    데이터파일 파싱
     """
 
     try:
         start = perf_counter()
 
         # 데이터파일 파싱
-        df: pl.DataFrame = jm_schema.load_csv_from_zips(config, dp_map)  # pyo3
+        match opt:
+            case 0:
+                # 파이썬 polars + ProcessPoolExecutor를 이용한 데이터파일 파싱
+                logger.info("👉 Parsing data files with the schema module.")
+                data = schema.read_raw_data(config, dp_map=dp_map)  # python
+            case 1:
+                # PYO3를 이용한 데이터파일 파싱
+                logger.info("👉 Parsing data files with the jm_schema module.")
 
-        print(f"Elapsed Time: {perf_counter() - start:.2f} sec")
+                # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요
+                data = jm_schema.load_csv_from_zips(config, dp_map)  # pyo3
+            case _:
+                err_msg = f"Not available option {opt}."
+                logger.error(err_msg)
+                raise ValueError(err_msg)
 
-        return df
+        logger.debug(f"  - Elapsed Time: {perf_counter() - start:.2f} sec")
+
+        return data
     except Exception as e:
         logger.error(e)
         raise e
@@ -92,11 +89,8 @@ def main():
             dp_map=dp_df,
         )
 
-    # 데이터파일 읽기 테스트
-    # df = schema.read_raw_data(config, dp_map=dp_map)
-
-    # with_pyo3(config=config)
-    with_python(config=config, dp_map=dp_df)
+    # 데이터파일 읽기
+    data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
 
     # Azure 오브젝트 스토리지에 parquet로 저장
 
@@ -152,4 +146,4 @@ if __name__ == "__main__":
 
     main()
 
-    logger.info(f"{perf_counter() - start:.2f} sec")
+    logger.info(f"End Program - Elapsed Time: {perf_counter() - start:.2f} sec")

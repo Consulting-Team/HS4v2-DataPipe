@@ -21,81 +21,6 @@ TYPE_MAPPING = {
     "timestamp": pl.Datetime(time_unit="ms"),
 }
 
-# TYPE_MAPPING_IMPALA = {
-#     "decimal": "float",
-#     "string": "string",
-#     "integer": "int",
-#     "boolean": "boolean",
-#     "timestamp": "timestamp",
-# }
-
-
-# def create_table(db_name: str, table_name: str, location: str, dp_map: pl.DataFrame):
-#     """
-#     Iceberg 테이블 생성
-#     """
-#     logger.warning(
-#         f"⚠️  Create a new table since {db_name}.{table_name} does not exist."
-#     )
-
-#     dp_map = dp_map.with_columns(
-#         pl.col("Type").str.to_lowercase().replace(TYPE_MAPPING_IMPALA, default=None)
-#     )
-
-#     RESERVED_WORDS = [
-#         "condition",
-#         "primary",
-#         "foreign",
-#         "type",
-#         "user",
-#         "group",
-#         "order",
-#         "select",
-#     ]
-#     cols_str = (
-#         dp_map.select(
-#             pl.concat_str(
-#                 # [pl.col("ImpalaTag"), pl.col("Type")], separator="    "
-#                 [
-#                     pl.when(
-#                         pl.col("ImpalaTag").str.to_lowercase().is_in(RESERVED_WORDS)
-#                     )
-#                     .then(
-#                         pl.concat_str([pl.lit("`"), pl.col("ImpalaTag"), pl.lit("`")])
-#                     )
-#                     .otherwise(pl.col("ImpalaTag")),
-#                     pl.col("Type"),
-#                 ],
-#                 separator="    "
-#             ).str.join(delimiter=",\n")
-#         )
-#     ).item()
-
-#     cols_str = "ds_timestamp    timestamp,\n" + cols_str
-
-#     sql = f"""
-#         CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
-#             {cols_str}
-#         )
-#         PARTITIONED BY SPEC(YEARS(ds_timestamp))
-#         STORED AS ICEBERG
-#         LOCATION '{location}'
-#         TBLPROPERTIES (
-#             'format-version' = '2',
-#             'write.format.default' = 'parquet',
-#             'write.parquet.compression-codec' = 'snappy',
-#             'write.sort.order' = 'ds_timestamp',
-#             'write.target-file-size-bytes' = '536870912',
-#             'history.expire.max-snapshot-age-ms'='86400000', -- 24시간 이상 된 스냅샷 만료
-#             'history.expire.min-snapshots-to-keep'='1'       -- 최소 1개의 최신 스냅샷은 유지
-#         )
-#     """
-
-#     print(sql)
-
-#     return
-
-
 def parse_DP(dp_path: str) -> dict:
     """
     DP 파일 파싱해서 반환
@@ -250,16 +175,15 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
     return df
 
 
-def read_raw_data(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
+def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFrame]:
     """
     입력 폴더에서 원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
-    logger.info("👉 Reading raw data files...")
-    start_time = perf_counter()
-
     start = config.start
     end = config.end
     current = start
+
+    data = list()
 
     while current <= end:
         logger.debug(f"  - {current.strftime("%Y-%m-%d")}")
@@ -276,10 +200,9 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> pl.DataFrame:
         with ProcessPoolExecutor(max_workers=32) as executor:
             df_list = list(executor.map(bound_func, zip_files))
 
+        df = pl.concat(df_list, how="diagonal")
+        data.append((f"{yyyy}-{mm}-{dd}", df))
+
         current += timedelta(days=1)
 
-    df = pl.concat(df_list, how="diagonal")
-
-    logger.debug(f"  - elapsed time: {perf_counter() - start_time:.2f} sec")
-
-    return df
+    return data
