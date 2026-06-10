@@ -1,5 +1,7 @@
 import polars as pl
 import xml.etree.ElementTree as ET
+from connections.impala_conn import ImpalaConn
+from connections.abfs import ABFSConn
 from time import perf_counter
 from datetime import timedelta
 from functools import partial
@@ -17,81 +19,56 @@ TYPE_MAPPING = {
     "string": pl.String,
     "integer": pl.Int32,
     "boolean": pl.Boolean,
-    # "datetime": pl.Datetime,
     "timestamp": pl.Datetime(time_unit="ms"),
 }
 
-def parse_DP(dp_path: str) -> dict:
-    """
-    DP 파일 파싱해서 반환
-    """
-    # {"key": "local_id", "value": "org_tag"}
 
-    col_names = dict()
-    tree = ET.parse(dp_path)
-
-    root = tree.getroot()
-    ns = {
-        "device": "urn:BLUEONE:DEVICE_DATA_MAP",
-        "sdd": "urn:ISO19848:SHIP_DATA_DEFINITION",
-    }
-
-    data_ch_list = root.find("sdd:DataChannelList", namespaces=ns)
-    data_ch = data_ch_list.findall("sdd:DataChannel", namespaces=ns)
-
-    for ch in data_ch:
-        local_id = (
-            ch.find("sdd:DataChannelID", namespaces=ns)
-            .find("sdd:LocalID", namespaces=ns)
-            .text
-        )
-        device_prop = ch.find("sdd:Property", namespaces=ns).find(
-            "device:DeviceProperty", namespaces=ns
-        )
-        org_tag = device_prop.find("device:OriginTag", namespaces=ns).text
-        format_type = (
-            ch.find("sdd:Property", namespaces=ns)
-            .find("sdd:Format", namespaces=ns)
-            .find("sdd:Type", namespaces=ns)
-            .text
-        )
-
-        # col_names[local_id] = org_tag
-        col_names[local_id] = {"org_tag": org_tag, "data_type": format_type}
-
-    # TimeStamp(all)컬럼은 DP 파일에 정의돼있지 않음
-    col_names["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "Timestamp"}
-
-    return col_names
+def get_target_table_name(hnum: str) -> str:
+    return f"{hnum.lower()}_timeseries"
 
 
-# def _get_dps(path: str) -> list[str]:
+# def parse_DP(dp_path: str) -> dict:
 #     """
-#     DP 파일 리스트 경로 (내림차순)정렬해서 가져오기
+#     DP 파일 파싱해서 반환
 #     """
-#     pattern = f"{path}/*.xml"
-#     dp_list = sorted(glob(pattern), reverse=True)
+#     # {"key": "local_id", "value": "org_tag"}
 
-#     logger.info(f"👉 Getting DP files from the '{path}'.")
-#     logger.info(f"   - {len(dp_list)} DP files were found.")
+#     col_names = dict()
+#     tree = ET.parse(dp_path)
 
-#     return dp_list
+#     root = tree.getroot()
+#     ns = {
+#         "device": "urn:BLUEONE:DEVICE_DATA_MAP",
+#         "sdd": "urn:ISO19848:SHIP_DATA_DEFINITION",
+#     }
 
+#     data_ch_list = root.find("sdd:DataChannelList", namespaces=ns)
+#     data_ch = data_ch_list.findall("sdd:DataChannel", namespaces=ns)
 
-# def get_dp_map(path: str) -> list[dict[str, dict[str, str]]]:
-#     """
-#     {"local_id": {"org_tag": , "data_type": } dict 배열 반환
-#     """
-#     dp_dict_list = list()
-#     dp_list = _get_dps(path)
+#     for ch in data_ch:
+#         local_id = (
+#             ch.find("sdd:DataChannelID", namespaces=ns)
+#             .find("sdd:LocalID", namespaces=ns)
+#             .text
+#         )
+#         device_prop = ch.find("sdd:Property", namespaces=ns).find(
+#             "device:DeviceProperty", namespaces=ns
+#         )
+#         org_tag = device_prop.find("device:OriginTag", namespaces=ns).text
+#         format_type = (
+#             ch.find("sdd:Property", namespaces=ns)
+#             .find("sdd:Format", namespaces=ns)
+#             .find("sdd:Type", namespaces=ns)
+#             .text
+#         )
 
-#     for path in dp_list:
-#         dp_map = parse_DP(path)
-#         # dp_map["TimeStamp(all)"] = "ds_timestamp"
-#         dp_map["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "DateTime"}
-#         dp_dict_list.append(dp_map)
+#         # col_names[local_id] = org_tag
+#         col_names[local_id] = {"org_tag": org_tag, "data_type": format_type}
 
-#     return dp_dict_list
+#     # TimeStamp(all)컬럼은 DP 파일에 정의돼있지 않음
+#     col_names["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "Timestamp"}
+
+#     return col_names
 
 
 def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
@@ -177,7 +154,7 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
 
 def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFrame]:
     """
-    입력 폴더에서 원본 zip 파일들을 읽어 데이터프레임으로 반환
+    원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
     start = config.start
     end = config.end
@@ -194,6 +171,7 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
 
         # zip 파일 목록
         zip_files = glob(pattern)
+        zip_files = zip_files[0:2]  # 테스트 용
 
         # csv 파일 읽기
         bound_func = partial(_read_zip_file, dp_df=dp_map)
@@ -201,8 +179,66 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
             df_list = list(executor.map(bound_func, zip_files))
 
         df = pl.concat(df_list, how="diagonal")
-        data.append((f"{yyyy}-{mm}-{dd}", df))
+        data.append((f"{yyyy}{mm}{dd}", df))
 
         current += timedelta(days=1)
 
     return data
+
+
+def create_temporary_table(
+    config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataFrame]]
+):
+    """
+    - 데이터프레임을 업로드 하고 임시 테이블로 생성
+    - 향후 전체(Target) 테이블에 병합(Merge)
+    - data [(date, df),...]
+    """
+
+    impala_conn = conn
+    abfs_conn = ABFSConn(config)
+
+    # 베이스 폴더
+    base = (
+        config.get_strg_location()
+    )  # abfss://data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/ds4_pipe_pivot/H0000
+
+    #
+    for date, df in data:
+        # 테이블 이름 - h0000_20260610
+        table_name = f"{config.hnum.lower()}_{date}"
+
+        # parquet 파일 이름 - h0000_20260610.parquet
+        fname = f"{table_name}.parquet"
+
+        # 테이블 위치 - abfss:/data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/tmpdata/H2564
+        location = f"{base.rsplit('/', 2)[0]}/tmpdata/{config.hnum}"
+
+        # 파일 경로 - abfss:/data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/tmpdata/H2564/h0000_20260610.parquet
+        file_path = f"{location}/{fname}"
+
+        # 임시 파일 경로가 있을 경우 삭제
+        abfs_conn.remove_dirs(path=location)
+
+        # 임시 테이블이 있을 경우 삭제
+        impala_conn.drop_table(table_name=table_name)
+
+        # 임시 파일 경로 생성
+        abfs_conn.make_dirs(path=location)
+
+        # parquet 파일 업로드
+        abfs_conn.write_parquet(file_path=file_path, df=df)
+
+        # 임시 테이블 생성
+        impala_conn.create_temporary_table(
+            table_name=table_name, location=location, df=df
+        )
+
+        # 테이블 병합
+        impala_conn.merge_tables(
+            source_table_name=table_name,
+            target_table_name=get_target_table_name(config.hnum),
+            target_db_name=config.db_name,
+        )
+
+    return

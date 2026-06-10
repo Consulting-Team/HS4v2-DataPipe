@@ -14,14 +14,107 @@ TYPE_MAPPING_IMPALA = {
     "timestamp": "timestamp",
 }
 
+RESERVED_WORDS = [
+    "condition",
+    "primary",
+    "foreign",
+    "type",
+    "user",
+    "group",
+    "order",
+    "select",
+]
+
 
 class ImpalaConn:
     def __init__(self, config: Config):
         self.conn = _get_connection(config)
 
+    def merge_tables(
+        self, source_table_name: str, target_db_name: str, target_table_name: str
+    ):
+        """
+        - source 위치의 테이블을 target 테이블에 병합
+        """
+        logger.info(
+            f"👉 Merge 'tmp.{source_table_name}' to '{target_db_name}.{target_table_name}'"
+        )
+
+        print(source_table_name)
+        print(target_db_name)
+        print(target_table_name)
+
+        return
+
+    def create_temporary_table(self, table_name: str, location: str, df: pl.DataFrame):
+        """
+        - 스테이징 작업을 위한 임시 테이블 생성
+        - Iceberg 테이블에 parquet를 바로 연결할 수 없음
+        - 레거시 테이블은 parquet 파일만 있으면 테이블 조회가 가능
+        - 레거시 테이블을 만들고 이를 아이스버그 테이블에 병합해야 함
+        """
+        logger.info(f"👉 Create a temporary table.")
+        conn = self.conn
+
+        col_str = list()
+        for k, v in df.schema.items():
+            # 컬럼 이름이 예약어에 포함돼있을 경우
+            if k in RESERVED_WORDS:
+                k = f"`{k}`"
+
+            match v:
+                case pl.Float32:
+                    col_str.append(f"{k}    float")
+                case pl.Int32:
+                    col_str.append(f"{k}    int")
+                case pl.Boolean:
+                    col_str.append(f"{k}    boolean")
+                case pl.Datetime:
+                    col_str.append(f"{k}    timestamp")
+                case pl.String:
+                    col_str.append(f"{k}    string")
+                case _:
+                    logger.warning(f"Not available data type.: {v}")
+                    continue
+        col_str = ",\n".join(col_str)
+
+        sql = f"""
+            CREATE EXTERNAL TABLE tmp.{table_name} (
+                {col_str}
+            )
+            STORED AS PARQUET
+            LOCATION '{location}'
+        """
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql)
+
+            logger.info(f"   - '{table_name}' has been created.")
+        except Exception as e:
+            logger.error(f"❌ {e}")
+            raise e
+
+        return
+
+    def drop_table(self, table_name: str, db_name: str = "tmp"):
+        """
+        db_name에서 table_name 삭제
+        """
+        conn = self.conn
+        sql = f"DROP TABLE IF EXISTS {db_name}.{table_name}"
+
+        try:
+            with conn.cursor() as cursor:
+                cursor.execute(sql)
+                print("drop table")
+
+        except Exception as e:
+            logger.error(f"❌ [impalaConn.drop_table]\n{e}")
+            raise e
+
     def table_exists(self, db_name: str, table_name: str) -> bool:
         """
-        db_name에 tbl_name이 존재하는지 확인
+        db_name에 table_name이 존재하는지 확인
         """
 
         tables = self.show_tables(db_name)
@@ -121,13 +214,11 @@ class ImpalaConn:
         """
 
         try:
-            cursor = self.conn.cursor()
-            cursor.execute(sql)
+            with self.conn.cursor() as cursor:
+                cursor.execute(sql)
         except Exception as e:
-            logger.error(e)
-        finally: 
-            if cursor:
-                cursor.close()
+            logger.error(f"[ImpalaConn.create_table]\n{e}")
+            raise e
 
         return
 

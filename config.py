@@ -25,8 +25,6 @@ class Config:
     abfs_protocol: str = os.getenv("ABFS_PROTOCOL")
     abfs_container: str = os.getenv("ABFS_CONTAINER")
 
-    strg_location = None
-
     @classmethod
     def from_args(cls, args) -> "Config":
         return cls(

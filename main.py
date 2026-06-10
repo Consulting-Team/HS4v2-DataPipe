@@ -39,7 +39,9 @@ def parse_data_files(
                 # PYO3를 이용한 데이터파일 파싱
                 logger.info("👉 Parsing data files with the jm_schema module.")
 
-                # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요
+                #!-------------------------------------------------#
+                # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요 #
+                #!-------------------------------------------------#
                 data = jm_schema.load_csv_from_zips(config, dp_map)  # pyo3
             case _:
                 err_msg = f"Not available option {opt}."
@@ -72,7 +74,7 @@ def main():
 
     # 데이터가 적재될 database와 table 이름 정의
     db_name = config.db_name
-    table_name = f"{config.hnum}_timeseries"
+    table_name = schema.get_target_table_name(config.hnum)
 
     # impalaDB 연결
     impala_conn = ImpalaConn(config)
@@ -92,9 +94,8 @@ def main():
     # 데이터파일 읽기
     data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
 
-    # Azure 오브젝트 스토리지에 parquet로 저장
-
     # 임시 테이블 생성
+    schema.create_temporary_table(config=config, conn=impala_conn, data=data)
 
     # 임시 테이블 / 타겟 테이블 merge
 
