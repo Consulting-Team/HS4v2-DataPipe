@@ -33,11 +33,11 @@ def parse_data_files(
         match opt:
             case 0:
                 # 파이썬 polars + ProcessPoolExecutor를 이용한 데이터파일 파싱
-                logger.info("👉 Parsing data files with the schema module.")
+                logger.info("👉 Parsing data files with the 'schema' module.")
                 data = schema.read_raw_data(config, dp_map=dp_map)  # python
             case 1:
                 # PYO3를 이용한 데이터파일 파싱
-                logger.info("👉 Parsing data files with the jm_schema module.")
+                logger.info("👉 Parsing data files with the 'jm_schema' module.")
 
                 #!-------------------------------------------------#
                 # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요 #
@@ -96,12 +96,6 @@ def main():
 
     # 임시 테이블 생성
     schema.create_temporary_table(config=config, conn=impala_conn, data=data)
-
-    # 임시 테이블 / 타겟 테이블 merge
-
-    # 임시 테이블 / parquet 삭제
-
-    # df.write_csv(f"out/{config.hnum}_{config.start.strftime("%Y%m%d")}.csv")
 
 
 def parse_args() -> argparse.Namespace:

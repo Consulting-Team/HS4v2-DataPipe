@@ -1,5 +1,4 @@
 import polars as pl
-import xml.etree.ElementTree as ET
 from connections.impala_conn import ImpalaConn
 from connections.abfs import ABFSConn
 from time import perf_counter
@@ -25,50 +24,6 @@ TYPE_MAPPING = {
 
 def get_target_table_name(hnum: str) -> str:
     return f"{hnum.lower()}_timeseries"
-
-
-# def parse_DP(dp_path: str) -> dict:
-#     """
-#     DP 파일 파싱해서 반환
-#     """
-#     # {"key": "local_id", "value": "org_tag"}
-
-#     col_names = dict()
-#     tree = ET.parse(dp_path)
-
-#     root = tree.getroot()
-#     ns = {
-#         "device": "urn:BLUEONE:DEVICE_DATA_MAP",
-#         "sdd": "urn:ISO19848:SHIP_DATA_DEFINITION",
-#     }
-
-#     data_ch_list = root.find("sdd:DataChannelList", namespaces=ns)
-#     data_ch = data_ch_list.findall("sdd:DataChannel", namespaces=ns)
-
-#     for ch in data_ch:
-#         local_id = (
-#             ch.find("sdd:DataChannelID", namespaces=ns)
-#             .find("sdd:LocalID", namespaces=ns)
-#             .text
-#         )
-#         device_prop = ch.find("sdd:Property", namespaces=ns).find(
-#             "device:DeviceProperty", namespaces=ns
-#         )
-#         org_tag = device_prop.find("device:OriginTag", namespaces=ns).text
-#         format_type = (
-#             ch.find("sdd:Property", namespaces=ns)
-#             .find("sdd:Format", namespaces=ns)
-#             .find("sdd:Type", namespaces=ns)
-#             .text
-#         )
-
-#         # col_names[local_id] = org_tag
-#         col_names[local_id] = {"org_tag": org_tag, "data_type": format_type}
-
-#     # TimeStamp(all)컬럼은 DP 파일에 정의돼있지 않음
-#     col_names["TimeStamp(all)"] = {"org_tag": "ds_timestamp", "data_type": "Timestamp"}
-
-#     return col_names
 
 
 def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
@@ -173,7 +128,9 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
         zip_files = glob(pattern)
 
         if not zip_files:
-            logger.warning(f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd} Skip to next date")
+            logger.warning(
+                f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd} Skip to next date"
+            )
             current += timedelta(days=1)
             continue
         # zip_files = zip_files[0:2]  # 테스트 용
@@ -191,6 +148,7 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
     return data
 
 
+# todo: 함수이름 변경
 def create_temporary_table(
     config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataFrame]]
 ):
@@ -208,7 +166,7 @@ def create_temporary_table(
         config.get_strg_location()
     )  # abfss://data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/ds4_pipe_pivot/H0000
 
-    #? 병렬화 가능?
+    # ? 병렬화 가능?
     for date, df in data:
         # 테이블 이름 - h0000_20260610
         table_name = f"{config.hnum.lower()}_{date}"
