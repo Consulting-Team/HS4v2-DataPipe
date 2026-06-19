@@ -4,3 +4,6 @@
 /pyo3-example
 /jm_schema
 .env
+
+*.sh
+*.pyc
