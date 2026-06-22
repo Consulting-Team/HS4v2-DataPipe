@@ -12,7 +12,7 @@ from datetime import date
 from connections.impala_conn import ImpalaConn
 import jm_schema
 
-os.environ["POLARS_MAX_THREADS"] = "32"
+os.environ["POLARS_MAX_THREADS"] = "8"
 import polars as pl
 
 logger = None
@@ -95,7 +95,7 @@ def main():
     data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
 
     # 임시 테이블 생성
-    schema.create_temporary_table(config=config, conn=impala_conn, data=data)
+    schema.insert_data(config=config, conn=impala_conn, data=data)
 
 
 def parse_args() -> argparse.Namespace:

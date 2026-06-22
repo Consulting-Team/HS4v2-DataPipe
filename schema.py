@@ -148,13 +148,10 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
     return data
 
 
-# todo: 함수이름 변경
-def create_temporary_table(
-    config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataFrame]]
-):
+def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataFrame]]):
     """
     - 데이터프레임을 업로드 하고 임시 테이블로 생성
-    - 향후 전체(Target) 테이블에 병합(Merge)
+    - 이후 전체(Target) 테이블에 병합(Merge)
     - data [(date, df),...]
     """
 
@@ -198,13 +195,20 @@ def create_temporary_table(
         )
 
         # 테이블 병합
+        target_table_name = get_target_table_name(config.hnum)
         impala_conn.merge_tables(
             {
                 "source_db_name": "tmp",
                 "source_table_name": table_name,
                 "target_db_name": config.db_name,
-                "target_table_name": get_target_table_name(config.hnum),
+                "target_table_name": target_table_name,
             }
+        )
+
+        # optimize table
+        impala_conn.optimize_table(
+            db_name=config.db_name,
+            table_name=target_table_name
         )
 
         # 임시 데이터 파일 삭제

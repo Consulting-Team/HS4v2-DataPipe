@@ -30,6 +30,37 @@ class ImpalaConn:
     def __init__(self, config: Config):
         self.conn = _get_connection(config)
 
+    def optimize_table(self, db_name: str, table_name: str):
+        """
+        Optimize 명령 실행
+        """
+        conn = self.conn
+
+        try:
+            logger.info(
+                f"👉 Optimize '{db_name}.{table_name}'"
+            )
+            with conn.cursor() as cursor:
+                # Optimize Table
+                sql = f"OPTIMIZE TABLE {db_name}.{table_name}"
+                cursor.execute(sql)
+
+                # 스냅샷 만료 (3일 전 스냅샷까지만 보관)
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 3 days AS TIMESTAMP));"
+                cursor.execute(sql)
+
+                # 스냅샷 연결 끊긴 파일 삭제
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
+                cursor.execute(sql)
+
+                # 테이블 리프레시
+                sql = f"REFRESH {db_name}.{table_name}"
+                cursor.execute(sql)
+
+        except Exception as e:
+            logger.error(f"❌ [impalaConn.drop_table]\n{e}")
+            raise e
+
     def merge_tables(self, param: dict[str, any]):
         """
         - source 위치의 테이블을 target 테이블에 병합
