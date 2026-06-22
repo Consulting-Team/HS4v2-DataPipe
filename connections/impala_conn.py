@@ -287,7 +287,7 @@ class ImpalaConn:
         sql = f"""
             CREATE TABLE IF NOT EXISTS {db_name}.{table_name} (
                 {cols_str}
-            ) 
+            )
             PARTITIONED BY SPEC(YEARS(ds_timestamp))
             STORED AS ICEBERG
             LOCATION '{location}'
@@ -296,7 +296,7 @@ class ImpalaConn:
                 'write.format.default' = 'parquet',
                 'write.parquet.compression-codec' = 'snappy',
                 'write.sort.order' = 'ds_timestamp',
-                'write.target-file-size-bytes' = '536870912',
+                'write.target-file-size-bytes' = '1073741824',
                 'history.expire.max-snapshot-age-ms'='86400000', -- 24시간 이상 된 스냅샷 만료
                 'history.expire.min-snapshots-to-keep'='1'       -- 최소 1개의 최신 스냅샷은 유지
             )

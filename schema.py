@@ -212,7 +212,7 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
         )
 
         # 임시 데이터 파일 삭제
-        # abfs_conn.remove_dirs(path=file_path)
+        abfs_conn.remove_dirs(path=file_path)
 
         # 임시 테이블 삭제
         impala_conn.drop_table(table_name=table_name)
