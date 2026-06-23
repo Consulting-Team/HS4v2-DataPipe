@@ -9,7 +9,7 @@ from time import perf_counter
 from typing import Any
 
 import jm_schema
-import schema
+import schema as schema_mod
 from config import Config
 from connections.impala_conn import ImpalaConn
 from jm_logger import get_logger
@@ -36,7 +36,7 @@ def parse_data_files(
             case 0:
                 # 파이썬 polars + ProcessPoolExecutor를 이용한 데이터파일 파싱
                 logger.info("👉 Parsing data files with the 'schema' module.")
-                data = schema.read_raw_data(config, dp_map=dp_map)  # python
+                data = schema_mod.read_raw_data(config, dp_map=dp_map)  # python
             case 1:
                 # PYO3를 이용한 데이터파일 파싱
                 logger.info("👉 Parsing data files with the 'jm_schema' module.")
@@ -76,7 +76,7 @@ def main():
 
     # 데이터가 적재될 database와 table 이름 정의
     db_name = config.db_name
-    table_name = schema.get_target_table_name(config.hnum)
+    table_name = schema_mod.get_target_table_name(config.hnum)
 
     # impalaDB 연결
     impala_conn = ImpalaConn(config)
@@ -97,7 +97,7 @@ def main():
     data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
 
     # 임시 테이블 생성
-    schema.insert_data(config=config, conn=impala_conn, data=data)
+    schema_mod.insert_data(config=config, conn=impala_conn, data=data)
 
 
 def parse_args() -> argparse.Namespace:

@@ -1,8 +1,10 @@
+from logging import getLogger
+
 import polars as pl
-from config import Config
 from impala.dbapi import connect
 from impala.hiveserver2 import HiveServer2Connection
-from logging import getLogger
+
+from config import Config
 
 logger = getLogger("jm_logger")
 
@@ -39,6 +41,9 @@ class ImpalaConn:
         try:
             logger.info(f"👉 Optimize '{db_name}.{table_name}'")
             with conn.cursor() as cursor:
+                # 메모리 설정
+                cursor.execute("SET MEM_LIMIT=64g")
+
                 # Optimize Table
                 sql = f"OPTIMIZE TABLE {db_name}.{table_name}"
                 cursor.execute(sql)
@@ -59,7 +64,7 @@ class ImpalaConn:
             logger.error(f"❌ [impalaConn.optimize_table]\n{e}")
             raise e
 
-    def merge_tables(self, param: dict[str, any]):
+    def merge_tables(self, param: dict[str, str]):
         """
         - source 위치의 테이블을 target 테이블에 병합
         """
@@ -84,7 +89,7 @@ class ImpalaConn:
                 """
                 cursor.execute(sql)
                 rows = cursor.fetchall()
-                column_names = [desc[0] for desc in cursor.description]
+                column_names = [desc[0] for desc in cursor.description or []]
 
                 df = pl.DataFrame(rows, schema=column_names, orient="row")
                 source_cols = set(df["name"])
@@ -95,7 +100,7 @@ class ImpalaConn:
                 """
                 cursor.execute(sql)
                 rows = cursor.fetchall()
-                column_names = [desc[0] for desc in cursor.description]
+                column_names = [desc[0] for desc in cursor.description or []]
 
                 df = pl.DataFrame(rows, schema=column_names, orient="row")
                 target_cols = set(df["name"])
@@ -117,10 +122,10 @@ class ImpalaConn:
                     ON TARGET.ds_timestamp = SOURCE.ds_timestamp
                     WHEN MATCHED THEN
                         UPDATE SET
-                            {',\n\t'.join([f"TARGET.{col} = SOURCE.{col}" for col in col_set])}
+                            {",\n\t".join([f"TARGET.{col} = SOURCE.{col}" for col in col_set])}
                     WHEN NOT MATCHED THEN
                         INSERT ({col_str})
-                        VALUES ({',\n\t'.join([f"SOURCE.{col}" for col in col_set])})
+                        VALUES ({",\n\t".join([f"SOURCE.{col}" for col in col_set])})
                 """
 
                 cursor.execute(sql)
@@ -138,7 +143,7 @@ class ImpalaConn:
         - 레거시 테이블은 parquet 파일만 있으면 테이블 조회가 가능
         - 레거시 테이블을 만들고 이를 아이스버그 테이블에 병합해야 함
         """
-        logger.info(f"👉 Create a temporary table.")
+        logger.info("👉 Create a temporary table.")
         conn = self.conn
 
         col_str = list()
@@ -223,7 +228,7 @@ class ImpalaConn:
             cursor.execute(sql)
 
             rows = cursor.fetchall()
-            schema = [desc[0] for desc in cursor.description]
+            schema = [desc[0] for desc in cursor.description or []]
 
             df = pl.DataFrame(rows, schema=schema, orient="row")
 
@@ -295,8 +300,13 @@ class ImpalaConn:
                 'write.parquet.compression-codec' = 'snappy',
                 'write.sort.order' = 'ds_timestamp',
                 'write.target-file-size-bytes' = '1073741824',
-                'history.expire.max-snapshot-age-ms'='86400000', -- 24시간 이상 된 스냅샷 만료
-                'history.expire.min-snapshots-to-keep'='1'       -- 최소 1개의 최신 스냅샷은 유지
+                'write.update.mode' = 'copy-on-write',
+                'write.delete.mode' = 'copy-on-write',
+                'history.expire.max-snapshot-age-ms'='86400000',  -- 24시간 이상 된 스냅샷 만료
+                'history.expire.min-snapshots-to-keep'='1',       -- 최소 1개의 최신 스냅샷은 유지
+
+                'write.metadata.metrics.default' = 'none',
+                'write.metadata.metrics.column.ds_timestamp' = 'full'
             )
         """
 
@@ -313,7 +323,7 @@ class ImpalaConn:
 def _get_connection(config: Config) -> HiveServer2Connection:
     try:
         conn = connect(
-            host=config.impala_host,
+            host=config.impala_host or "",
             port=config.impala_port,
             user=config.impala_user,
             password=config.impala_pwd,

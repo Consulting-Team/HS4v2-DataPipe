@@ -1,8 +1,9 @@
-import colorlog
 import logging
 import sys
-from pathlib import Path
 from logging.handlers import TimedRotatingFileHandler
+from pathlib import Path
+
+import colorlog
 
 
 def get_logger(path: str, level: int = logging.DEBUG) -> logging.Logger:
@@ -16,9 +17,9 @@ def get_logger(path: str, level: int = logging.DEBUG) -> logging.Logger:
 
     logger.setLevel(level)
 
-    path = Path(path)
+    log_path = Path(path)
     # 로그 파일 저장 폴더 생성
-    path.parent.mkdir(parents=True, exist_ok=True)
+    log_path.parent.mkdir(parents=True, exist_ok=True)
 
     # 로그 포맷 설정
     formatter = logging.Formatter(
@@ -41,7 +42,7 @@ def get_logger(path: str, level: int = logging.DEBUG) -> logging.Logger:
 
     # 파일 핸들러 세팅
     file_handler = TimedRotatingFileHandler(
-        path, when="midnight", interval=1, backupCount=14, encoding="utf-8"
+        log_path, when="midnight", interval=1, backupCount=14, encoding="utf-8"
     )
     file_handler.setFormatter(formatter)
     file_handler.setLevel(level)

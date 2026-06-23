@@ -1,15 +1,16 @@
-import polars as pl
-from connections.impala_conn import ImpalaConn
-from connections.abfs import ABFSConn
-from time import perf_counter
+from concurrent.futures import ProcessPoolExecutor
 from datetime import timedelta
 from functools import partial
-from pathlib import Path
-from concurrent.futures import ProcessPoolExecutor
-from config import Config
 from glob import glob
 from logging import getLogger
+from pathlib import Path
 from zipfile import ZipFile
+
+import polars as pl
+
+from config import Config
+from connections.abfs import ABFSConn
+from connections.impala_conn import ImpalaConn
 
 logger = getLogger("jm_logger")
 
@@ -31,7 +32,7 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
     입력 폴더에서 zip 파일을 읽어 데이터프레임으로 반환
     """
     zip_file = ZipFile(path)
-    df: pl.DataFrame = None
+    df: pl.DataFrame | None = None
 
     for csv in zip_file.filelist:
         fname = csv.filename
@@ -107,43 +108,41 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
     return df
 
 
-def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFrame]:
+def read_raw_data(config: Config, dp_map: pl.DataFrame) -> list[pl.DataFrame]:
     """
     원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
     start = config.start
-    end = config.end
+    # end = config.end
     current = start
 
     data = list()
+    logger.debug(f"  - {current.strftime('%Y-%m-%d')}")
+    yyyy = current.strftime("%Y")
+    mm = current.strftime("%m")
+    dd = current.strftime("%d")
+    pattern = f"{config.data_src}/{config.hnum}/{yyyy}/{mm}/{dd}/*.zip"
 
-    while current <= end:
-        logger.debug(f"  - {current.strftime("%Y-%m-%d")}")
-        yyyy = current.strftime("%Y")
-        mm = current.strftime("%m")
-        dd = current.strftime("%d")
-        pattern = f"{config.data_src}/{config.hnum}/{yyyy}/{mm}/{dd}/*.zip"
+    # zip 파일 목록
+    zip_files = glob(pattern)
 
-        # zip 파일 목록
-        zip_files = glob(pattern)
-
-        if not zip_files:
-            logger.warning(
-                f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd} Skip to next date"
-            )
-            current += timedelta(days=1)
-            continue
-        # zip_files = zip_files[0:2]  # 테스트 용
-
-        # csv 파일 읽기
-        bound_func = partial(_read_zip_file, dp_df=dp_map)
-        with ProcessPoolExecutor(max_workers=8) as executor:
-            df_list = list(executor.map(bound_func, zip_files))
-
-        df = pl.concat(df_list, how="diagonal")
-        data.append((f"{yyyy}{mm}{dd}", df))
-
+    if not zip_files:
+        logger.warning(
+            f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd} Skip to next date"
+        )
         current += timedelta(days=1)
+    # zip_files = zip_files[0:2]  # 테스트 용
+
+    # csv 파일 읽기
+    bound_func = partial(_read_zip_file, dp_df=dp_map)
+    with ProcessPoolExecutor(max_workers=8) as executor:
+        df_list = list(executor.map(bound_func, zip_files))
+
+    # df = pl.concat(df_list, how="diagonal")
+    df = pl.concat([df for df in df_list if df is not None], how="diagonal")
+    data.append((f"{yyyy}{mm}{dd}", df))
+
+    current += timedelta(days=1)
 
     return data
 
@@ -159,9 +158,7 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
     abfs_conn = ABFSConn(config)
 
     # 베이스 폴더
-    base = (
-        config.get_strg_location()
-    )  # abfss://data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/ds4_pipe_pivot/H0000
+    base = config.get_strg_location()  # abfss://data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/ds4_pipe_pivot/H0000
 
     # ? 병렬화 가능?
     for date, df in data:
@@ -206,10 +203,7 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
         )
 
         # optimize table
-        impala_conn.optimize_table(
-            db_name=config.db_name,
-            table_name=target_table_name
-        )
+        impala_conn.optimize_table(db_name=config.db_name, table_name=target_table_name)
 
         # 임시 데이터 파일 삭제
         abfs_conn.remove_dirs(path=file_path)
