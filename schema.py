@@ -137,7 +137,7 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> tuple[str, pl.DataFra
 
         # csv 파일 읽기
         bound_func = partial(_read_zip_file, dp_df=dp_map)
-        with ProcessPoolExecutor(max_workers=32) as executor:
+        with ProcessPoolExecutor(max_workers=8) as executor:
             df_list = list(executor.map(bound_func, zip_files))
 
         df = pl.concat(df_list, how="diagonal")

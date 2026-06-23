@@ -37,9 +37,7 @@ class ImpalaConn:
         conn = self.conn
 
         try:
-            logger.info(
-                f"👉 Optimize '{db_name}.{table_name}'"
-            )
+            logger.info(f"👉 Optimize '{db_name}.{table_name}'")
             with conn.cursor() as cursor:
                 # Optimize Table
                 sql = f"OPTIMIZE TABLE {db_name}.{table_name}"
@@ -58,7 +56,7 @@ class ImpalaConn:
                 cursor.execute(sql)
 
         except Exception as e:
-            logger.error(f"❌ [impalaConn.drop_table]\n{e}")
+            logger.error(f"❌ [impalaConn.optimize_table]\n{e}")
             raise e
 
     def merge_tables(self, param: dict[str, any]):

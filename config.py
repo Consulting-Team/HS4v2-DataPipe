@@ -1,29 +1,31 @@
 import os
 from dataclasses import dataclass
-from datetime import date
-from dotenv import load_dotenv
 from logging import getLogger
+from typing import Any
+
+# from datetime import date
+from dotenv import load_dotenv
 
 load_dotenv()
 
 
 @dataclass
 class Config:
-    hnum: str = None
-    start: date = None
-    end: date = None
-    dp_path: str = None
-    db_name: str = None
+    hnum: Any = None
+    start: Any = None
+    end: Any = None
+    dp_path: Any = None
+    db_name: Any = None
 
-    data_src: str = os.getenv("DATA_SRC")
-    impala_host: str = os.getenv("IMPALA_HOST")
-    impala_port: int = os.getenv("IMPALA_PORT")
-    impala_user: str = os.getenv("IMPALA_USER")
-    impala_pwd: str = os.getenv("IMPALA_PWD")
-    abfs_acc_name: str = os.getenv("ABFS_ACC_NAME")
-    abfs_key: str = os.getenv("ABFS_KEY")
-    abfs_protocol: str = os.getenv("ABFS_PROTOCOL")
-    abfs_container: str = os.getenv("ABFS_CONTAINER")
+    data_src: str | None = os.getenv("DATA_SRC")
+    impala_host: str | None = os.getenv("IMPALA_HOST")
+    impala_port: int = int(os.getenv("IMPALA_PORT") or "0")
+    impala_user: str | None = os.getenv("IMPALA_USER")
+    impala_pwd: str | None = os.getenv("IMPALA_PWD")
+    abfs_acc_name: str | None = os.getenv("ABFS_ACC_NAME")
+    abfs_key: str | None = os.getenv("ABFS_KEY")
+    abfs_protocol: str | None = os.getenv("ABFS_PROTOCOL")
+    abfs_container: str | None = os.getenv("ABFS_CONTAINER")
 
     @classmethod
     def from_args(cls, args) -> "Config":

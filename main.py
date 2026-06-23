@@ -2,26 +2,28 @@
 HS4 2.0 데이터 적재코드
 """
 
-import os
 import argparse
-import schema
-from time import perf_counter
-from config import Config
-from jm_logger import get_logger
+import os
 from datetime import date
-from connections.impala_conn import ImpalaConn
+from time import perf_counter
+from typing import Any
+
 import jm_schema
+import schema
+from config import Config
+from connections.impala_conn import ImpalaConn
+from jm_logger import get_logger
 
 os.environ["POLARS_MAX_THREADS"] = "8"
 import polars as pl
 
-logger = None
-config = None
+logger: Any = None
+config: Any = None
 
 
 def parse_data_files(
     config: Config, dp_map: pl.DataFrame, opt: int = 0
-) -> tuple[str, pl.DataFrame]:
+) -> list[tuple[str, pl.DataFrame]]:
     """
     데이터파일 파싱
     """
@@ -42,7 +44,7 @@ def parse_data_files(
                 #!-------------------------------------------------#
                 # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요 #
                 #!-------------------------------------------------#
-                data = jm_schema.load_csv_from_zips(config, dp_map)  # pyo3
+                data = jm_schema.load_csv_from_zips(config, dp_map)  # type: ignore # pyo3
             case _:
                 err_msg = f"Not available option {opt}."
                 logger.error(err_msg)
@@ -50,7 +52,7 @@ def parse_data_files(
 
         logger.debug(f"  - Elapsed Time: {perf_counter() - start:.2f} sec")
 
-        return data
+        return data  # type: ignore
     except Exception as e:
         logger.error(e)
         raise e
@@ -61,7 +63,7 @@ def parse_DP(path: str) -> pl.DataFrame:
     DP 파일 데이터프레임으로 파싱해서 반환
     """
     try:
-        dp_df = jm_schema.parse_dp(path)
+        dp_df = jm_schema.parse_dp(path)  # type: ignore
 
         return dp_df
     except Exception as e:
