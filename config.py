@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from logging import getLogger
 from typing import Any
 
-# from datetime import date
 from dotenv import load_dotenv
 
 load_dotenv()
