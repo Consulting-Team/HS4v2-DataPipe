@@ -43,29 +43,29 @@ class ImpalaConn:
             logger.info(f"👉 Optimize '{db_name}.{table_name}'")
             with conn.cursor() as cursor:
                 # 메모리 설정
-                cursor.execute("SET MEM_LIMIT=64g")
+                cursor.execute("SET MEM_LIMIT=32g")
+                # 스레드 설정
+                cursor.execute("SET MT_DOP=6;")
+                # 통계 데이터 생성 --> 시간 오래 걸림
+                # cursor.execute(f"COMPUTE STATS {db_name}.{table_name};")
 
                 # Optimize Table
                 start = perf_counter()
-                sql = f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=256)"
+                sql = (
+                    f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=64)"
+                )
                 cursor.execute(sql)
                 logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
 
-                # 스냅샷 만료 (3일 전 스냅샷까지만 보관)
-                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 3 days AS TIMESTAMP));"
-
                 # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
                 start = perf_counter()
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 hour AS TIMESTAMP));"
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 days AS TIMESTAMP));"
                 cursor.execute(sql)
                 logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
 
                 # 스냅샷 연결 끊긴 파일 삭제
-                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
-
-                # 스냅샷 연결 끊긴 파일 삭제
                 start = perf_counter()
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 1 hour AS TIMESTAMP));"
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
                 cursor.execute(sql)
                 logger.info(
                     f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
