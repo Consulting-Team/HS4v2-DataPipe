@@ -1,4 +1,5 @@
 from logging import getLogger
+from time import perf_counter
 
 import polars as pl
 from impala.dbapi import connect
@@ -45,20 +46,36 @@ class ImpalaConn:
                 cursor.execute("SET MEM_LIMIT=64g")
 
                 # Optimize Table
-                sql = f"OPTIMIZE TABLE {db_name}.{table_name}"
+                start = perf_counter()
+                sql = f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=256)"
                 cursor.execute(sql)
+                logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
 
                 # 스냅샷 만료 (3일 전 스냅샷까지만 보관)
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 3 days AS TIMESTAMP));"
+                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 3 days AS TIMESTAMP));"
+
+                # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
+                start = perf_counter()
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 hour AS TIMESTAMP));"
                 cursor.execute(sql)
+                logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
 
                 # 스냅샷 연결 끊긴 파일 삭제
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
+                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
+
+                # 스냅샷 연결 끊긴 파일 삭제
+                start = perf_counter()
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 1 hour AS TIMESTAMP));"
                 cursor.execute(sql)
+                logger.info(
+                    f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
+                )
 
                 # 테이블 리프레시
+                start = perf_counter()
                 sql = f"REFRESH {db_name}.{table_name}"
                 cursor.execute(sql)
+                logger.info(f"   - Refresh Table: {perf_counter() - start:.2f} sec")
 
         except Exception as e:
             logger.error(f"❌ [impalaConn.optimize_table]\n{e}")
@@ -68,6 +85,7 @@ class ImpalaConn:
         """
         - source 위치의 테이블을 target 테이블에 병합
         """
+        start = perf_counter()
         conn = self.conn
         source_db_name: str = param["source_db_name"]
         source_table_name: str = param["source_table_name"]
@@ -129,6 +147,7 @@ class ImpalaConn:
                 """
 
                 cursor.execute(sql)
+                logger.info(f"   - Elapsed: {perf_counter() - start:.2f} sed")
 
         except Exception as e:
             logger.error(f"❌ {e}")
@@ -298,7 +317,7 @@ class ImpalaConn:
                 'format-version' = '2',
                 'write.format.default' = 'parquet',
                 'write.parquet.compression-codec' = 'snappy',
-                'write.sort.order' = 'ds_timestamp',
+                -- 'write.sort.order' = 'ds_timestamp',
                 'write.target-file-size-bytes' = '1073741824',
                 'write.update.mode' = 'copy-on-write',
                 'write.delete.mode' = 'copy-on-write',

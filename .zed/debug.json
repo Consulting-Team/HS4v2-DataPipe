@@ -1,0 +1,20 @@
+[
+    {
+        "label": "Python Active File",
+        "adapter": "Debugpy",
+        "program": "$ZED_FILE",
+        "request": "launch",
+        "args": [
+            "--hull",
+            "H2565",
+            "--start",
+            "2026-05-01",
+            "--end",
+            "2026-05-01",
+            "--dp",
+            "resources/H2565/DP_IMO9986116_20251231114902.xml",
+            "--db_name",
+            "sk"
+        ]
+    }
+]
