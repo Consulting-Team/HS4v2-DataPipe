@@ -4,7 +4,12 @@ HS4 2.0 데이터 적재코드
 
 import argparse
 import os
+import smtplib
+import sys
+import traceback
 from datetime import date
+from email.message import EmailMessage
+from pathlib import Path
 from time import perf_counter
 from typing import Any
 
@@ -19,6 +24,13 @@ import polars as pl
 
 logger: Any = None
 config: Any = None
+
+base_path = (
+    Path(sys.executable).parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).parent
+)
+os.chdir(base_path)
 
 
 def parse_data_files(
@@ -137,10 +149,49 @@ def initialize():
     logger.info(f"{sep}")
 
 
+def send_email(e: Exception):
+    """
+    Exception 내용을 메일로 발송
+    """
+    host = config.smtp_host
+    port = config.smtp_port
+    sender = config.smtp_sender
+    passwd = config.stmp_passwd
+    hull = config.hull
+
+    msg = EmailMessage()
+    msg["Subject"] = f"""[{hull}] 데이터가시화 데이터 적재 오류"""
+    msg["From"] = "dsme.soc@gmail.com"
+    msg["To"] = ",".join(["kjfootman@hanwha.com"])
+
+    msg.set_content(
+        f"""{hull} 데이터 적재 도중 오류가 발생했습니다.\n"""
+        f"""start: {config.start}"""
+        "\n"
+        f"""end  : {config.end}"""
+        "\n"
+        "\n"
+        f"""{traceback.format_exc()}"""
+    )
+
+    try:
+        with smtplib.SMTP(host, int(port)) as server:
+            server.starttls()  # 587 포트 필수 과정
+            server.login(sender, passwd)
+            server.send_message(msg)
+    except Exception as e:
+        print(f"Failed to send a mail: {e}")
+
+    return
+
+
 if __name__ == "__main__":
     start = perf_counter()
     initialize()
 
-    main()
+    try:
+        main()
+        logger.info(f"End Program - Elapsed Time: {perf_counter() - start:.2f} sec")
 
-    logger.info(f"End Program - Elapsed Time: {perf_counter() - start:.2f} sec")
+    except Exception as e:
+        send_email(e)
