@@ -4,7 +4,6 @@ from functools import partial
 from glob import glob
 from logging import getLogger
 from pathlib import Path
-from typing import Union
 from zipfile import ZipFile
 
 import polars as pl
@@ -15,7 +14,7 @@ from connections.impala_conn import ImpalaConn
 
 logger = getLogger("jm_logger")
 
-TYPE_MAPPING: dict[str, Union[type[pl.DataType], pl.Datetime]] = {
+TYPE_MAPPING = {
     "decimal": pl.Float32,
     "string": pl.String,
     "integer": pl.Int32,
@@ -52,31 +51,29 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
         return None
 
     # raw 데이터 컬럼 셋
-    df_col_set: set[str] = set(df.columns)
-    dp_col_set: set[str] = set(dp_df["LocalID"])
+    df_col_set = set(df.columns)
+    dp_col_set = set(dp_df["LocalID"])
 
     # dp_map에는 있지만 현재 df에는 없는 누락된 컬럼 계산
     missing_cols = dp_col_set - df_col_set
 
     # 누락된 컬럼 데이터프레임에 추가
     if missing_cols:
-        new_cols = {col: pl.lit(None) for col in missing_cols}
-        df = df.with_columns(**new_cols)
+        df = df.with_columns([pl.lit(None).alias(col) for col in missing_cols])
 
     # 컬럼 재정렬
 
     # 컬럼 이름 역변환 맵
-    rename_dict: dict[str, str] = dict(zip(dp_df["LocalID"], dp_df["ImpalaTag"]))
-    current_df_cols = set(df.columns)
+    rename_dict = dict(zip(dp_df["LocalID"], dp_df["ImpalaTag"]))
 
+    current_df_cols = set(df.columns)
     safe_rename_dict = {
         old: new
-        for old, new in list(rename_dict.items())
+        for old, new in rename_dict.items()
         if old in current_df_cols and new is not None
     }
     safe_rename_dict["TimeStamp(all)"] = "ds_timestamp"
 
-    # 컬럼 이름 변경
     df = df.rename(safe_rename_dict).drop_nulls(subset=["ds_timestamp"])
 
     # col_map = {ch_id: dp_map[ch_id]["org_tag"] for ch_id in intersection}
@@ -86,17 +83,15 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
     type_dict["ds_timestamp"] = "TimeStamp"
 
     current_df_cols = set(df.columns)
-    cast_expressions: list[pl.Expr] = []
-
+    cast_expressions = []
     for col_name, type_str in type_dict.items():
         if col_name not in current_df_cols or type_str is None:
             continue
 
-        pl_type = TYPE_MAPPING.get(type_str, pl.String)
+        pl_type = TYPE_MAPPING.get(type_str.lower())
 
         if pl_type:
-            expr = pl.col(col_name).cast(pl_type)
-            cast_expressions.append(expr)
+            cast_expressions.append(pl.col(col_name).cast(pl_type))
 
     if cast_expressions:
         df = df.with_columns(cast_expressions)
