@@ -25,6 +25,10 @@ class Config:
     abfs_key: str | None = os.getenv("ABFS_KEY")
     abfs_protocol: str | None = os.getenv("ABFS_PROTOCOL")
     abfs_container: str | None = os.getenv("ABFS_CONTAINER")
+    smtp_host: str | None = os.getenv("SMTP_HOST")
+    smtp_port: str | None = os.getenv("SMTP_PORT")
+    smtp_sender: str | None = os.getenv("SMTP_SENDER")
+    smtp_passwd: str | None = os.getenv("SMTP_PASSWD")
 
     @classmethod
     def from_args(cls, args) -> "Config":
