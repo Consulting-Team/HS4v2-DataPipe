@@ -139,7 +139,7 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> list[pl.DataFrame]:
         df_list = list(executor.map(bound_func, zip_files))
 
     # df = pl.concat(df_list, how="diagonal")
-    df = pl.concat([df for df in df_list if df is not None], how="diagonal")
+    df = pl.concat([df for df in df_list if df is not None], how="diagonal").unique()
     data.append((f"{yyyy}{mm}{dd}", df))
 
     current += timedelta(days=1)

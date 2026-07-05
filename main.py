@@ -156,8 +156,8 @@ def send_email(e: Exception):
     host = config.smtp_host
     port = config.smtp_port
     sender = config.smtp_sender
-    passwd = config.stmp_passwd
-    hull = config.hull
+    passwd = config.smtp_passwd
+    hull = config.hnum
 
     msg = EmailMessage()
     msg["Subject"] = f"""[{hull}] 데이터가시화 데이터 적재 오류"""

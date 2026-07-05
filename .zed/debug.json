@@ -6,15 +6,15 @@
         "request": "launch",
         "args": [
             "--hull",
-            "H2565",
+            "H2564",
             "--start",
             "2026-05-01",
             "--end",
             "2026-05-01",
             "--dp",
-            "resources/H2565/DP_IMO9986116_20251231114902.xml",
+            "resources/H2564/DP_IMO9986116_20251231114902.xml",
             "--db_name",
-            "sk"
+            "possm"
         ]
     }
 ]

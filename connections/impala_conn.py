@@ -105,6 +105,7 @@ class ImpalaConn:
             with conn.cursor() as cursor:
                 # 열 이름으로 병합
                 cursor.execute("SET PARQUET_FALLBACK_SCHEMA_RESOLUTION=name")
+                cursor.execute("SET MEM_LIMIT=32g")
 
                 # source 테이블 칼럼 셋
                 sql = f"""
@@ -150,6 +151,7 @@ class ImpalaConn:
                         INSERT ({col_str})
                         VALUES ({",\n\t".join([f"SOURCE.{col}" for col in col_set])})
                 """
+                # logger.debug(f"\n{sql}\n")
 
                 cursor.execute(sql)
                 logger.info(f"   - Elapsed: {perf_counter() - start:.2f} sed")
@@ -234,6 +236,11 @@ class ImpalaConn:
         """
 
         tables = self.show_tables(db_name)
+
+        if tables.is_empty():
+            # 데이터프레임이 비어있을 경우 (데이터베이스에 테이블이 하나도 없을 경우)
+            return False
+
         result = tables.select(
             pl.col("name").str.contains(table_name.lower()).any()
         ).item()
@@ -248,16 +255,13 @@ class ImpalaConn:
         sql = f"SHOW TABLES IN {db_name};"
 
         try:
-            cursor = conn.cursor()
-            cursor.execute(sql)
+            with conn.cursor() as cursor:
+                cursor.execute(sql)
 
-            rows = cursor.fetchall()
-            schema = [desc[0] for desc in cursor.description or []]
+                rows = cursor.fetchall()
+                schema = [desc[0] for desc in cursor.description or []]
 
-            df = pl.DataFrame(rows, schema=schema, orient="row")
-
-            cursor.close()
-
+                df = pl.DataFrame(rows, schema=schema, orient="row")
             return df
         except Exception as e:
             logger.error(f"❌ [impala_conn.show_tables]\n{e}")
