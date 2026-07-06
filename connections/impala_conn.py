@@ -217,7 +217,7 @@ class ImpalaConn:
         db_name에서 table_name 삭제
         """
         conn = self.conn
-        sql = f"DROP TABLE IF EXISTS {db_name}.{table_name}"
+        sql = f"DROP TABLE IF EXISTS {db_name}.{table_name} PURGE"
 
         try:
             with conn.cursor() as cursor:
