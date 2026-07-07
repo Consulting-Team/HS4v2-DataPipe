@@ -45,7 +45,9 @@ class ImpalaConn:
                 # 메모리 설정
                 cursor.execute("SET MEM_LIMIT=32g")
                 # 스레드 설정
-                cursor.execute("SET MT_DOP=6;")
+                # cursor.execute("SET MT_DOP=6;")
+                # SQL 컴파일 건너뛰기 (OOM 문제 발생 가능성 해소)
+                cursor.execute("SET DISABLE_CODEGEN=true;")
 
                 # Optimize Table
                 start = perf_counter()
@@ -88,11 +90,11 @@ class ImpalaConn:
 
     def merge_tables(self, param: dict[str, str]):
         """
-        - source 위치의 테이블을 target 테이블에 병합
+        - source 테이블을 target 테이블에 병합
         """
         start = perf_counter()
         conn = self.conn
-        source_db_name: str = param["source_db_name"]
+        # source_db_name: str = param["source_db_name"]
         source_table_name: str = param["source_table_name"]
         target_db_name: str = param["target_db_name"]
         target_table_name: str = param["target_table_name"]
@@ -103,55 +105,50 @@ class ImpalaConn:
 
         try:
             with conn.cursor() as cursor:
-                # 열 이름으로 병합
                 cursor.execute("SET PARQUET_FALLBACK_SCHEMA_RESOLUTION=name")
                 cursor.execute("SET MEM_LIMIT=32g")
 
-                # source 테이블 칼럼 셋
-                sql = f"""
-                    DESCRIBE {source_db_name}.{source_table_name};
-                """
+                # target 테이블과 source 테이블 열 순서 비교
+                sql = f"DESCRIBE {target_db_name}.{target_table_name}"
                 cursor.execute(sql)
-                rows = cursor.fetchall()
-                column_names = [desc[0] for desc in cursor.description or []]
+                target_col_list = [
+                    f"`{row[0]}`" if row[0].lower() in RESERVED_WORDS else row[0]
+                    for row in cursor.fetchall()
+                ]
 
-                df = pl.DataFrame(rows, schema=column_names, orient="row")
-                source_cols = set(df["name"])
-
-                # target 테이블 칼럼 셋
-                sql = f"""
-                    DESCRIBE {target_db_name}.{target_table_name};
-                """
+                sql = f"DESCRIBE tmp.{source_table_name}"
                 cursor.execute(sql)
-                rows = cursor.fetchall()
-                column_names = [desc[0] for desc in cursor.description or []]
+                source_col_list = [
+                    f"`{row[0]}`" if row[0].lower() in RESERVED_WORDS else row[0]
+                    for row in cursor.fetchall()
+                ]
 
-                df = pl.DataFrame(rows, schema=column_names, orient="row")
-                target_cols = set(df["name"])
+                if len(target_col_list) != len(source_col_list):
+                    msg = "The length of target columns and source columns is not same"
+                    logger.error(msg)
+                    raise ValueError(msg)
 
-                # source / target 테이블 공통 컬럼
-                # col_set = source_cols & target_cols
-                col_set = list()
-                for col in source_cols & target_cols:
-                    if col in RESERVED_WORDS:
-                        col = f"`{col}`"
-                    col_set.append(col)
-
-                col_str = ",\n".join(col_set)
-
-                # 공통 컬럼만 값 삽입
-                sql = f"""
-                    MERGE INTO {target_db_name}.{target_table_name} TARGET
-                    USING tmp.{source_table_name} AS SOURCE
-                    ON TARGET.ds_timestamp = SOURCE.ds_timestamp
-                    WHEN MATCHED THEN
-                        UPDATE SET
-                            {",\n\t".join([f"TARGET.{col} = SOURCE.{col}" for col in col_set])}
-                    WHEN NOT MATCHED THEN
-                        INSERT ({col_str})
-                        VALUES ({",\n\t".join([f"SOURCE.{col}" for col in col_set])})
+                for target_col, source_col in zip(target_col_list, source_col_list):
+                    if target_col != source_col:
+                        msg = f"The target column '{target_col}' is not same with source column of '{source_col}'."
+                        logger.error(msg)
+                        raise ValueError(msg)
+                # --------------------------------------------------
+                # source 테이블과 겹치는 행 삭제
+                delete_sql = f"""
+                    DELETE FROM {target_db_name}.{target_table_name}
+                    WHERE ds_timestamp BETWEEN (SELECT MIN(ds_timestamp) FROM tmp.{source_table_name})
+                    AND (SELECT MAX(ds_timestamp) FROM tmp.{source_table_name})
                 """
-                # logger.debug(f"\n{sql}\n")
+                cursor.execute(delete_sql)
+
+                # source 테이블 데이터 target 테이블에 삽입
+                insert_sql = f"""
+                    INSERT INTO {target_db_name}.{target_table_name} ({", \n\t".join(target_col_list)})
+                    SELECT {",\n\t".join(target_col_list)}
+                    FROM tmp.{source_table_name}
+                """
+                cursor.execute(insert_sql)
 
                 cursor.execute(sql)
                 logger.info(f"   - Elapsed: {perf_counter() - start:.2f} sed")
