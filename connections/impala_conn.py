@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from logging import getLogger
 from time import perf_counter
 
@@ -39,6 +40,10 @@ class ImpalaConn:
         """
         conn = self.conn
 
+        three_days_ago = (datetime.now() - timedelta(days=3)).strftime(
+            "%Y-%m-%d %H:%M:%S"
+        )
+
         try:
             logger.info(f"👉 Optimize '{db_name}.{table_name}'")
             with conn.cursor() as cursor:
@@ -60,14 +65,16 @@ class ImpalaConn:
                 # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
                 start = perf_counter()
                 # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 days AS TIMESTAMP));"
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 hours AS TIMESTAMP));"
+                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 hours AS TIMESTAMP));"
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots('{three_days_ago}');"
                 cursor.execute(sql)
                 logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
 
                 # 스냅샷 연결 끊긴 파일 삭제
                 start = perf_counter()
                 # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 1 hours AS TIMESTAMP));"
+                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 1 hours AS TIMESTAMP));"
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files('{three_days_ago}');"
                 cursor.execute(sql)
                 logger.info(
                     f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
@@ -334,7 +341,9 @@ class ImpalaConn:
                 'history.expire.min-snapshots-to-keep'='1',       -- 최소 1개의 최신 스냅샷은 유지
 
                 'write.metadata.metrics.default' = 'none',
-                'write.metadata.metrics.column.ds_timestamp' = 'full'
+                'write.metadata.metrics.column.ds_timestamp' = 'full',
+                'write.metadata.delete-after-commit.enabled' = 'true',
+                'write.metadata.previous-versions-max' = '5'
             )
         """
 
