@@ -108,7 +108,9 @@ def _read_zip_file(path: str, dp_df: pl.DataFrame) -> pl.DataFrame | None:
     return df
 
 
-def read_raw_data(config: Config, dp_map: pl.DataFrame) -> list[pl.DataFrame]:
+def read_raw_data(
+    config: Config, dp_map: pl.DataFrame
+) -> list[tuple[str, pl.DataFrame]]:
     """
     원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
@@ -129,10 +131,9 @@ def read_raw_data(config: Config, dp_map: pl.DataFrame) -> list[pl.DataFrame]:
     # zip_files = zip_files[0:1]
 
     if not zip_files:
-        logger.warning(
-            f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd} Skip to next date"
-        )
+        logger.warning(f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd}")
         current += timedelta(days=1)
+        return [(f"{yyyy}{mm}{dd}", pl.DataFrame())]
     # zip_files = zip_files[0:2]  # 테스트 용
 
     # csv 파일 읽기

@@ -108,8 +108,13 @@ def main():
     # 데이터파일 읽기
     data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
 
+    for _, df in data:
+        if df.is_empty:
+            continue
+        schema_mod.insert_data(config=config, conn=impala_conn, data=data)
+
     # 임시 테이블 생성
-    schema_mod.insert_data(config=config, conn=impala_conn, data=data)
+    # schema_mod.insert_data(config=config, conn=impala_conn, data=data)
 
 
 def parse_args() -> argparse.Namespace:
