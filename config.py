@@ -11,8 +11,9 @@ load_dotenv()
 @dataclass
 class Config:
     hnum: Any = None
-    start: Any = None
-    end: Any = None
+    # start: Any = None
+    # end: Any = None
+    date: Any = None
     dp_path: Any = None
     db_name: Any = None
 
@@ -34,8 +35,9 @@ class Config:
     def from_args(cls, args) -> "Config":
         return cls(
             hnum=args.hull,
-            start=args.start,
-            end=args.end,
+            # start=args.start,
+            # end=args.end,
+            date=args.date,
             dp_path=args.dp,
             db_name=args.db_name,
         )
@@ -49,8 +51,9 @@ class Config:
 
         logger.info("🔔 Configurations")
         logger.info(f"   - {'Hull Number':<{space}}: {self.hnum}")
-        logger.info(f"   - {'Start Date':<{space}}: {self.start.strftime('%Y-%m-%d')}")
-        logger.info(f"   - {'End Date':<{space}}: {self.end.strftime('%Y-%m-%d')}")
+        # logger.info(f"   - {'Start Date':<{space}}: {self.start.strftime('%Y-%m-%d')}")
+        # logger.info(f"   - {'End Date':<{space}}: {self.end.strftime('%Y-%m-%d')}")
+        logger.info(f"   - {'Start Date':<{space}}: {self.date.strftime('%Y-%m-%d')}")
         logger.info(f"   - {'Data Source':<{space}}: {self.data_src}")
         logger.info(f"   - {'DP Path':<{space}}: {self.dp_path}")
         logger.info(f"   - {'Working Directory':<{space}}: {os.getcwd()}")

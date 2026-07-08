@@ -109,7 +109,7 @@ def main():
     data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
 
     for _, df in data:
-        if df.is_empty:
+        if df.is_empty():
             continue
         schema_mod.insert_data(config=config, conn=impala_conn, data=data)
 
@@ -120,14 +120,17 @@ def main():
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Data extraction from raw data file.")
     parser.add_argument("--hull", type=str, required=True, help="Hull Number (H0000)")
+    # parser.add_argument(
+    #     "--start",
+    #     type=date.fromisoformat,
+    #     required=True,
+    #     help="Start Date (2026-05-11)",
+    # )
+    # parser.add_argument(
+    #     "--end", type=date.fromisoformat, required=True, help="End Date (2026-05-12)"
+    # )
     parser.add_argument(
-        "--start",
-        type=date.fromisoformat,
-        required=True,
-        help="Start Date (2026-05-11)",
-    )
-    parser.add_argument(
-        "--end", type=date.fromisoformat, required=True, help="End Date (2026-05-12)"
+        "--date", type=date.fromisoformat, required=True, help="End Date (2026-05-12)"
     )
     parser.add_argument("--dp", type=str, required=True, help="Path to the DP. (xml)")
     parser.add_argument(

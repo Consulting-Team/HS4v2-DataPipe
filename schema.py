@@ -114,9 +114,9 @@ def read_raw_data(
     """
     원본 zip 파일들을 읽어 데이터프레임으로 반환
     """
-    start = config.start
+    # start = config.start
     # end = config.end
-    current = start
+    current = config.date
 
     data = list()
     logger.debug(f"  - {current.strftime('%Y-%m-%d')}")
@@ -128,13 +128,12 @@ def read_raw_data(
     # zip 파일 목록
     zip_files = glob(pattern)
     # 테스트용
-    # zip_files = zip_files[0:1]
+    # zip_files = zip_files[0:2]
 
     if not zip_files:
         logger.warning(f"⚠️  No zip files found for date: {yyyy}-{mm}-{dd}")
         current += timedelta(days=1)
         return [(f"{yyyy}{mm}{dd}", pl.DataFrame())]
-    # zip_files = zip_files[0:2]  # 테스트 용
 
     # csv 파일 읽기
     bound_func = partial(_read_zip_file, dp_df=dp_map)
@@ -157,6 +156,7 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
     - data [(date, df),...]
     """
 
+    logger.info("👉 Inserting data.")
     impala_conn = conn
     abfs_conn = ABFSConn(config)
 
