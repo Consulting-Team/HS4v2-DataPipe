@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from logging import getLogger
 from time import perf_counter
 
@@ -34,31 +34,33 @@ class ImpalaConn:
     def __init__(self, config: Config):
         self.conn = _get_connection(config)
 
-    def optimize_table(self, db_name: str, table_name: str):
+    def optimize_table(self, db_name: str, table_name: str, partition: str):
         """
         Optimize 명령 실행
         """
         conn = self.conn
 
-        three_days_ago = (datetime.now() - timedelta(days=3)).strftime(
+        # three_days_ago = (datetime.now() - timedelta(days=1)).strftime(
+        #     "%Y-%m-%d %H:%M:%S"
+        # )
+        three_days_ago = (datetime.now(tz=timezone.utc) - timedelta(hours=1)).strftime(
             "%Y-%m-%d %H:%M:%S"
         )
+        logger.debug(f"snapshot duration: {three_days_ago}")
 
         try:
             logger.info(f"👉 Optimize '{db_name}.{table_name}'")
             with conn.cursor() as cursor:
                 # 메모리 설정
-                cursor.execute("SET MEM_LIMIT=32g")
+                cursor.execute("SET MEM_LIMIT=96g;")
                 # 스레드 설정
-                # cursor.execute("SET MT_DOP=6;")
+                # cursor.execute("SET MT_DOP=0;")
                 # SQL 컴파일 건너뛰기 (OOM 문제 발생 가능성 해소)
                 cursor.execute("SET DISABLE_CODEGEN=true;")
 
                 # Optimize Table
                 start = perf_counter()
-                sql = (
-                    f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=64)"
-                )
+                sql = f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=10);"
                 cursor.execute(sql)
                 logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
 
@@ -93,7 +95,7 @@ class ImpalaConn:
 
         except Exception as e:
             logger.error(f"❌ [impalaConn.optimize_table]\n{e}")
-            raise e
+            raise
 
     def merge_tables(self, param: dict[str, str]):
         """
@@ -112,8 +114,10 @@ class ImpalaConn:
 
         try:
             with conn.cursor() as cursor:
-                cursor.execute("SET PARQUET_FALLBACK_SCHEMA_RESOLUTION=name")
-                cursor.execute("SET MEM_LIMIT=32g")
+                # cursor.execute("SET PARQUET_FALLBACK_SCHEMA_RESOLUTION=name")
+                cursor.execute("SET MEM_LIMIT=64g")
+                cursor.execute("SET DISABLE_CODEGEN=true")
+                # cursor.execute("SET SORT_RUNS=false")
 
                 # target 테이블과 source 테이블 열 순서 비교
                 sql = f"DESCRIBE {target_db_name}.{target_table_name}"
@@ -150,8 +154,13 @@ class ImpalaConn:
                 cursor.execute(delete_sql)
 
                 # source 테이블 데이터 target 테이블에 삽입
+                # insert_sql = f"""
+                #     INSERT INTO {target_db_name}.{target_table_name} ({", \n\t".join(target_col_list)})
+                #     SELECT {",\n\t".join(target_col_list)}
+                #     FROM tmp.{source_table_name}
+                # """
                 insert_sql = f"""
-                    INSERT INTO {target_db_name}.{target_table_name} ({", \n\t".join(target_col_list)})
+                    INSERT INTO {target_db_name}.{target_table_name} /* +NOSORT */
                     SELECT {",\n\t".join(target_col_list)}
                     FROM tmp.{source_table_name}
                 """
@@ -162,9 +171,7 @@ class ImpalaConn:
 
         except Exception as e:
             logger.error(f"❌ {e}")
-            raise e
-
-        return
+            raise
 
     def create_temporary_table(self, table_name: str, location: str, df: pl.DataFrame):
         """
@@ -176,7 +183,7 @@ class ImpalaConn:
         logger.info("👉 Create a temporary table.")
         conn = self.conn
 
-        col_str = list()
+        col_str = []
         for k, v in df.schema.items():
             # 컬럼 이름이 예약어에 포함돼있을 경우
             if k in RESERVED_WORDS:
@@ -205,6 +212,7 @@ class ImpalaConn:
             STORED AS PARQUET
             LOCATION '{location}'
         """
+        logger.debug(f"Create External Table: {location}")
         try:
             with conn.cursor() as cursor:
                 cursor.execute(sql)
@@ -212,9 +220,7 @@ class ImpalaConn:
             logger.info(f"   - '{table_name}' has been created.")
         except Exception as e:
             logger.error(f"❌ {e}")
-            raise e
-
-        return
+            raise
 
     def drop_table(self, table_name: str, db_name: str = "tmp"):
         """
@@ -232,7 +238,7 @@ class ImpalaConn:
 
         except Exception as e:
             logger.error(f"❌ [impalaConn.drop_table]\n{e}")
-            raise e
+            raise
 
     def table_exists(self, db_name: str, table_name: str) -> bool:
         """
@@ -352,9 +358,7 @@ class ImpalaConn:
                 cursor.execute(sql)
         except Exception as e:
             logger.error(f"[ImpalaConn.create_table]\n{e}")
-            raise e
-
-        return
+            raise
 
 
 def _get_connection(config: Config) -> HiveServer2Connection:
@@ -376,4 +380,4 @@ def _get_connection(config: Config) -> HiveServer2Connection:
         return conn
     except Exception as e:
         logger.error(f"❌ [impala_conn._get_connection]\n{e}")
-        raise e
+        raise

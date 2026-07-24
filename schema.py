@@ -168,17 +168,22 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
         # 테이블 이름 - h0000_20260610
         table_name = f"{config.hnum.lower()}_{date}"
 
+        partition = date[0:4]
+        logger.debug(f"Partitoin: {partition}: [schema.py:172]")
+
         # parquet 파일 이름 - h0000_20260610.parquet
         fname = f"{table_name}.parquet"
 
         # 테이블 위치 - abfss:/data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/tmpdata/H2564
-        location = f"{base.rsplit('/', 2)[0]}/tmpdata/{config.hnum}"
+        # location = f"{base.rsplit('/', 2)[0]}/tmpdata/{config.hnum}"
+        location = f"{base.rsplit('/', 2)[0]}/tmpdata/{config.hnum}/{table_name}"
 
         # 파일 경로 - abfss:/data@dsmecdpseoul.dfs.core.windows.net/user/hive/dsme/tmpdata/H2564/h0000_20260610.parquet
         file_path = f"{location}/{fname}"
 
         # 임시 파일 경로가 있을 경우 삭제
-        abfs_conn.remove_dirs(path=file_path)
+        # abfs_conn.remove_dirs(path=file_path)
+        abfs_conn.remove_dirs(path=location)
 
         # 임시 테이블이 있을 경우 삭제
         impala_conn.drop_table(table_name=table_name)
@@ -206,10 +211,13 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
         )
 
         # optimize table
-        impala_conn.optimize_table(db_name=config.db_name, table_name=target_table_name)
+        impala_conn.optimize_table(
+            db_name=config.db_name, table_name=target_table_name, partition=partition
+        )
 
         # # 임시 데이터 파일 삭제
-        abfs_conn.remove_dirs(path=file_path)
+        # abfs_conn.remove_dirs(path=file_path)
+        abfs_conn.remove_dirs(path=location)
 
         # # 임시 테이블 삭제
         impala_conn.drop_table(table_name=table_name)

@@ -53,9 +53,9 @@ def parse_data_files(
                 # PYO3를 이용한 데이터파일 파싱
                 logger.info("👉 Parsing data files with the 'jm_schema' module.")
 
-                #!-------------------------------------------------#
+                #-------------------------------------------------#
                 # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요 #
-                #!-------------------------------------------------#
+                #-------------------------------------------------#
                 data = jm_schema.load_csv_from_zips(config, dp_map)  # type: ignore # pyo3
             case _:
                 err_msg = f"Not available option {opt}."
@@ -67,7 +67,7 @@ def parse_data_files(
         return data  # type: ignore
     except Exception as e:
         logger.error(e)
-        raise e
+        raise
 
 
 def parse_DP(path: str) -> pl.DataFrame:
@@ -80,7 +80,7 @@ def parse_DP(path: str) -> pl.DataFrame:
         return dp_df
     except Exception as e:
         logger.error(e)
-        raise e
+        raise
 
 
 def main():
@@ -107,6 +107,12 @@ def main():
 
     # 데이터파일 읽기
     data: list[tuple[str, pl.DataFrame]] = parse_data_files(config=config, dp_map=dp_df)
+
+    # for date_str, df in data:
+    #     if df.is_empty():
+    #         continue
+    #     df.select(["ds_timestamp"]).write_csv(f"{config.hnum}_{date_str}.csv")
+    #     schema_mod.insert_data(config=config, conn=impala_conn, data=data)
 
     for _, df in data:
         if df.is_empty():
@@ -170,14 +176,11 @@ def send_email(e: Exception):
     msg = EmailMessage()
     msg["Subject"] = f"""[{hull}] 데이터가시화 데이터 적재 오류"""
     msg["From"] = "dsme.soc@gmail.com"
-    msg["To"] = ",".join(["kjfootman@hanwha.com"])
+    msg["To"] = ",".join("kjfootman@hanwha.com")
 
     msg.set_content(
         f"""{hull} 데이터 적재 도중 오류가 발생했습니다.\n"""
-        f"""start: {config.start}"""
-        "\n"
-        f"""end  : {config.end}"""
-        "\n"
+        f"""date: {config.date}"""
         "\n"
         f"""{traceback.format_exc()}"""
     )
@@ -187,10 +190,9 @@ def send_email(e: Exception):
             server.starttls()  # 587 포트 필수 과정
             server.login(sender, passwd)
             server.send_message(msg)
-    except Exception as e:
-        print(f"Failed to send a mail: {e}")
-
-    return
+    except Exception as e1:
+        print(f"Failed to send a mail: {e1}")
+        raise
 
 
 if __name__ == "__main__":
@@ -203,3 +205,5 @@ if __name__ == "__main__":
 
     except Exception as e:
         send_email(e)
+        logger.exception("unexpected error.")
+        # print(e)
