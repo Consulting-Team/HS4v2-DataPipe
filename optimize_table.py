@@ -7,7 +7,6 @@ import os
 from time import perf_counter
 from typing import Any
 
-import polars as pl
 from dotenv import load_dotenv
 from impala.dbapi import connect
 
@@ -87,43 +86,46 @@ def optimize_table():
         config.display()
 
         with config.impala_conn as conn:
-            cursor = conn.cursor()
-            cursor.execute("SET MEM_LIMIT=24g;")
-            cursor.execute("SET DISABLE_CODEGEN=true;")
+            try:
+                cursor = conn.cursor()
+                cursor.execute("SET MEM_LIMIT=24g;")
+                cursor.execute("SET DISABLE_CODEGEN=true;")
 
-            # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
-            start = perf_counter()
-            sql = f"""
-                ALTER TABLE {config.db_name}.{config.table_name}
-                EXECUTE expire_snapshots(now());
-            """
-            cursor.execute(sql)
-            logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
+                # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
+                start = perf_counter()
+                sql = f"""
+                    ALTER TABLE {config.db_name}.{config.table_name}
+                    EXECUTE expire_snapshots(now());
+                """
+                cursor.execute(sql)
+                logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
 
-            # 스냅샷 연결 끊긴 파일 삭제
-            start = perf_counter()
-            sql = f"""
-                ALTER TABLE {config.db_name}.{config.table_name}
-                EXECUTE remove_orphan_files(now());
-            """
-            cursor.execute(sql)
-            logger.info(f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec")
+                # 스냅샷 연결 끊긴 파일 삭제
+                start = perf_counter()
+                sql = f"""
+                    ALTER TABLE {config.db_name}.{config.table_name}
+                    EXECUTE remove_orphan_files(now());
+                """
+                cursor.execute(sql)
+                logger.info(f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec")
 
-            # Optimize Table
-            start = perf_counter()
-            sql = f"""
-                OPTIMIZE TABLE {config.db_name}.{config.table_name}
-                (FILE_SIZE_THRESHOLD_MB=100);
-            """
-            cursor.execute(sql)
-            logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
+                # Optimize Table
+                start = perf_counter()
+                sql = f"""
+                    OPTIMIZE TABLE {config.db_name}.{config.table_name}
+                    (FILE_SIZE_THRESHOLD_MB=100);
+                """
+                cursor.execute(sql)
+                logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
 
-            # 테이블 리프레시
-            start = perf_counter()
-            sql = f"REFRESH {config.db_name}.{config.table_name}"
-            cursor.execute(sql)
-            logger.info(f"   - Refresh Table: {perf_counter() - start:.2f} sec")
-
+                # 테이블 리프레시
+                start = perf_counter()
+                sql = f"REFRESH {config.db_name}.{config.table_name}"
+                cursor.execute(sql)
+                logger.info(f"   - Refresh Table: {perf_counter() - start:.2f} sec")
+            except Exception as e:
+                logger.error(e)
+                raise
     else:
         msg = "The 'config' variable is None."
         logger.error(msg)

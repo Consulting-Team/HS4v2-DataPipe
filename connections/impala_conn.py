@@ -159,8 +159,13 @@ class ImpalaConn:
                 #     SELECT {",\n\t".join(target_col_list)}
                 #     FROM tmp.{source_table_name}
                 # """
+                # insert_sql = f"""
+                #     INSERT INTO {target_db_name}.{target_table_name} /* +CLUSTERED */
+                #     SELECT {",\n\t".join(target_col_list)}
+                #     FROM tmp.{source_table_name}
+                # """
                 insert_sql = f"""
-                    INSERT INTO {target_db_name}.{target_table_name} /* +CLUSTERED */
+                    INSERT INTO {target_db_name}.{target_table_name} /* +SHUFFLE */
                     SELECT {",\n\t".join(target_col_list)}
                     FROM tmp.{source_table_name}
                 """
@@ -338,11 +343,11 @@ class ImpalaConn:
                 'write.parquet.compression-codec' = 'snappy',
                 -- 'write.sort.order' = 'ds_timestamp',
                 'write.target-file-size-bytes' = '1073741824',
-                -- 'write.update.mode' = 'copy-on-write',
-                -- 'write.delete.mode' = 'copy-on-write',
-                'write.update.mode' = 'merge-on-read',
-                'write.delete.mode' = 'merge-on-read',
-                'write.merge.mode' = 'merge-on-read',
+                'write.update.mode' = 'copy-on-write',
+                'write.delete.mode' = 'copy-on-write',
+                -- 'write.update.mode' = 'merge-on-read',
+                -- 'write.delete.mode' = 'merge-on-read',
+                -- 'write.merge.mode' = 'merge-on-read',
                 'history.expire.max-snapshot-age-ms'='86400000',  -- 24시간 이상 된 스냅샷 만료
                 'history.expire.min-snapshots-to-keep'='1',       -- 최소 1개의 최신 스냅샷은 유지
 
