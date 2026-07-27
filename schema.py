@@ -211,9 +211,9 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
         )
 
         # optimize table
-        impala_conn.optimize_table(
-            db_name=config.db_name, table_name=target_table_name, partition=partition
-        )
+        # impala_conn.optimize_table(
+        #     db_name=config.db_name, table_name=target_table_name, partition=partition
+        # )
 
         # # 임시 데이터 파일 삭제
         # abfs_conn.remove_dirs(path=file_path)
