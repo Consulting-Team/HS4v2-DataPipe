@@ -118,7 +118,7 @@ def read_raw_data(
     # end = config.end
     current = config.date
 
-    data = list()
+    data = []
     logger.debug(f"  - {current.strftime('%Y-%m-%d')}")
     yyyy = current.strftime("%Y")
     mm = current.strftime("%m")
@@ -221,5 +221,3 @@ def insert_data(config: Config, conn: ImpalaConn, data: list[tuple[str, pl.DataF
 
         # # 임시 테이블 삭제
         impala_conn.drop_table(table_name=table_name)
-
-    return

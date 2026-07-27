@@ -1,4 +1,3 @@
-from datetime import datetime, timedelta, timezone
 from logging import getLogger
 from time import perf_counter
 
@@ -43,16 +42,16 @@ class ImpalaConn:
         # three_days_ago = (datetime.now() - timedelta(days=1)).strftime(
         #     "%Y-%m-%d %H:%M:%S"
         # )
-        three_days_ago = (datetime.now(tz=timezone.utc) - timedelta(hours=1)).strftime(
-            "%Y-%m-%d %H:%M:%S"
-        )
-        logger.debug(f"snapshot duration: {three_days_ago}")
+        # three_days_ago = (datetime.now(tz=timezone.utc) - timedelta(hours=1)).strftime(
+        #     "%Y-%m-%d %H:%M:%S"
+        # )
+        # logger.debug(f"snapshot duration: {three_days_ago}")
 
         try:
             logger.info(f"👉 Optimize '{db_name}.{table_name}'")
             with conn.cursor() as cursor:
                 # 메모리 설정
-                cursor.execute("SET MEM_LIMIT=96g;")
+                cursor.execute("SET MEM_LIMIT=32g;")
                 # 스레드 설정
                 # cursor.execute("SET MT_DOP=0;")
                 # SQL 컴파일 건너뛰기 (OOM 문제 발생 가능성 해소)
@@ -60,7 +59,7 @@ class ImpalaConn:
 
                 # Optimize Table
                 start = perf_counter()
-                sql = f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=10);"
+                sql = f"OPTIMIZE TABLE {db_name}.{table_name} (FILE_SIZE_THRESHOLD_MB=100);"
                 cursor.execute(sql)
                 logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
 
@@ -68,7 +67,8 @@ class ImpalaConn:
                 start = perf_counter()
                 # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 days AS TIMESTAMP));"
                 # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(CAST(now() - interval 1 hours AS TIMESTAMP));"
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots('{three_days_ago}');"
+                # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots('{three_days_ago}');"
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE expire_snapshots(now());"
                 cursor.execute(sql)
                 logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
 
@@ -76,7 +76,7 @@ class ImpalaConn:
                 start = perf_counter()
                 # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 3 days AS TIMESTAMP));"
                 # sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(CAST(now() - interval 1 hours AS TIMESTAMP));"
-                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files('{three_days_ago}');"
+                sql = f"ALTER TABLE {db_name}.{table_name} EXECUTE remove_orphan_files(now());"
                 cursor.execute(sql)
                 logger.info(
                     f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
@@ -160,7 +160,7 @@ class ImpalaConn:
                 #     FROM tmp.{source_table_name}
                 # """
                 insert_sql = f"""
-                    INSERT INTO {target_db_name}.{target_table_name} /* +NOSORT */
+                    INSERT INTO {target_db_name}.{target_table_name} /* +CLUSTERED */
                     SELECT {",\n\t".join(target_col_list)}
                     FROM tmp.{source_table_name}
                 """
@@ -275,7 +275,7 @@ class ImpalaConn:
             return df
         except Exception as e:
             logger.error(f"❌ [impala_conn.show_tables]\n{e}")
-            raise e
+            raise
 
     def create_table(
         self, db_name: str, table_name: str, location: str, dp_map: pl.DataFrame
