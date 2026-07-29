@@ -4,6 +4,7 @@ OPTIMIZE 명령어 실행
 
 import argparse
 import os
+from datetime import datetime, timedelta, timezone
 from time import perf_counter
 from typing import Any
 
@@ -73,8 +74,6 @@ def initialize():
     # 로거 초기화
     logger = get_logger("logs/etc/optimize_table.log")
     logger.info(f"{sep}")
-
-
     args = parse_args()
     config = Config(db_name=args.db, table_name=args.table)
 
@@ -91,23 +90,13 @@ def optimize_table():
                 cursor.execute("SET MEM_LIMIT=24g;")
                 cursor.execute("SET DISABLE_CODEGEN=true;")
 
-                # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
-                start = perf_counter()
-                sql = f"""
-                    ALTER TABLE {config.db_name}.{config.table_name}
-                    EXECUTE expire_snapshots(now());
-                """
-                cursor.execute(sql)
-                logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
+                duration_expire = (
+                    datetime.now(tz=timezone.utc) - timedelta(hours=1)
+                ).strftime("%Y-%m-%d %H:%M:%S")
 
-                # 스냅샷 연결 끊긴 파일 삭제
-                start = perf_counter()
-                sql = f"""
-                    ALTER TABLE {config.db_name}.{config.table_name}
-                    EXECUTE remove_orphan_files(now());
-                """
-                cursor.execute(sql)
-                logger.info(f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec")
+                duration_orphan = (
+                    datetime.now(tz=timezone.utc) - timedelta(days=1)
+                ).strftime("%Y-%m-%d %H:%M:%S")
 
                 # Optimize Table
                 start = perf_counter()
@@ -117,6 +106,35 @@ def optimize_table():
                 """
                 cursor.execute(sql)
                 logger.info(f"   - Optimize Table: {perf_counter() - start:.2f} sec")
+
+                # 스냅샷 만료 (1시간 전 스냅샷까지만 보관)
+                start = perf_counter()
+                # sql = f"""
+                #     ALTER TABLE {config.db_name}.{config.table_name}
+                #     EXECUTE expire_snapshots(now());
+                # """
+                sql = f"""
+                    ALTER TABLE {config.db_name}.{config.table_name}
+                    EXECUTE expire_snapshots('{duration_expire}');
+                """
+                cursor.execute(sql)
+                logger.info(f"   - Expire Snapshots: {perf_counter() - start:.2f} sec")
+
+                # 스냅샷 연결 끊긴 파일 삭제
+                start = perf_counter()
+                # sql = f"""
+                #     ALTER TABLE {config.db_name}.{config.table_name}
+                #     EXECUTE remove_orphan_files(now());
+                # """
+                sql = f"""
+                    ALTER TABLE {config.db_name}.{config.table_name}
+                    EXECUTE remove_orphan_files('{duration_orphan}');
+                """
+                cursor.execute(sql)
+                logger.info(
+                    f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
+                )
+                logger.info(f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec")
 
                 # 테이블 리프레시
                 start = perf_counter()
