@@ -344,10 +344,10 @@ class ImpalaConn:
                 -- 'write.sort.order' = 'ds_timestamp',
                 -- 'write.target-file-size-bytes' = '1073741824',
                 'write.target-file-size-bytes' = '134217728',
-                'write.update.mode' = 'copy-on-write',
-                'write.delete.mode' = 'copy-on-write',
-                -- 'write.update.mode' = 'merge-on-read',
-                -- 'write.delete.mode' = 'merge-on-read',
+                -- 'write.update.mode' = 'copy-on-write',
+                -- 'write.delete.mode' = 'copy-on-write',
+                'write.update.mode' = 'merge-on-read',
+                'write.delete.mode' = 'merge-on-read',
                 -- 'write.merge.mode' = 'merge-on-read',
                 'history.expire.max-snapshot-age-ms'='86400000',  -- 24시간 이상 된 스냅샷 만료
                 'history.expire.min-snapshots-to-keep'='1',       -- 최소 1개의 최신 스냅샷은 유지

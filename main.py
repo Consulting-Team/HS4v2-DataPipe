@@ -3,6 +3,7 @@ HS4 2.0 데이터 적재코드
 """
 
 import argparse
+import multiprocessing
 import os
 import smtplib
 import sys
@@ -53,9 +54,9 @@ def parse_data_files(
                 # PYO3를 이용한 데이터파일 파싱
                 logger.info("👉 Parsing data files with the 'jm_schema' module.")
 
-                #-------------------------------------------------#
+                # -------------------------------------------------#
                 # todo: tuple[str, pl.DataFrame] 반환 하도록 수정 필요 #
-                #-------------------------------------------------#
+                # -------------------------------------------------#
                 data = jm_schema.load_csv_from_zips(config, dp_map)  # type: ignore # pyo3
             case _:
                 err_msg = f"Not available option {opt}."
@@ -152,6 +153,7 @@ def initialize():
 
     sep = "-" * 80
     logger.info(f"{sep}")
+    # logger.info(f"BASE_PATH: {base_path}")
 
 
 def send_email(e: Exception):
@@ -187,6 +189,7 @@ def send_email(e: Exception):
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     start = perf_counter()
     initialize()
 
