@@ -51,11 +51,9 @@ class Config:
 
         logger.info("🔔 Configurations")
         logger.info(f"   - {'Hull Number':<{space}}: {self.hnum}")
-        # logger.info(f"   - {'Start Date':<{space}}: {self.start.strftime('%Y-%m-%d')}")
-        # logger.info(f"   - {'End Date':<{space}}: {self.end.strftime('%Y-%m-%d')}")
         logger.info(f"   - {'Start Date':<{space}}: {self.date.strftime('%Y-%m-%d')}")
         logger.info(f"   - {'Data Source':<{space}}: {self.data_src}")
-        logger.info(f"   - {'DP Path':<{space}}: {self.dp_path}")
+        logger.info(f"   - {'DP Path':<{space}}: {os.path.abspath(self.dp_path)}")
         logger.info(f"   - {'Working Directory':<{space}}: {os.getcwd()}")
         logger.info(f"   - {'Impala Host':<{space}}: {self.impala_host}")
         logger.info(f"   - {'Impala Port':<{space}}: {self.impala_port}")

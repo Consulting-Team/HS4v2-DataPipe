@@ -169,7 +169,8 @@ def send_email(e: Exception):
     msg = EmailMessage()
     msg["Subject"] = f"""[{hull}] 데이터가시화 데이터 적재 오류"""
     msg["From"] = "dsme.soc@gmail.com"
-    msg["To"] = ",".join("kjfootman@hanwha.com")
+    # msg["To"] = ",".join(["kjfootman@hanwha.com"])
+    msg["To"] = "kjfootman@hanwha.com"
 
     msg.set_content(
         f"""{hull} 데이터 적재 도중 오류가 발생했습니다.\n"""
