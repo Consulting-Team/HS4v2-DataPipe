@@ -15,19 +15,21 @@ class Config:
     dp_path: Any = None
     db_name: Any = None
 
-    data_src: str | None = os.getenv("DATA_SRC")
-    impala_host: str | None = os.getenv("IMPALA_HOST")
+    data_src = os.getenv("DATA_SRC", "")
+    impala_host = os.getenv("IMPALA_HOST", "")
     impala_port: int = int(os.getenv("IMPALA_PORT") or "0")
-    impala_user: str | None = os.getenv("IMPALA_USER")
-    impala_pwd: str | None = os.getenv("IMPALA_PWD")
-    abfs_acc_name: str | None = os.getenv("ABFS_ACC_NAME")
-    abfs_key: str | None = os.getenv("ABFS_KEY")
-    abfs_protocol: str | None = os.getenv("ABFS_PROTOCOL")
-    abfs_container: str | None = os.getenv("ABFS_CONTAINER")
-    smtp_host: str | None = os.getenv("SMTP_HOST")
-    smtp_port: str | None = os.getenv("SMTP_PORT")
-    smtp_sender: str | None = os.getenv("SMTP_SENDER")
-    smtp_passwd: str | None = os.getenv("SMTP_PASSWD")
+    impala_user = os.getenv("IMPALA_USER", "")
+    impala_pwd = os.getenv("IMPALA_PWD", "")
+
+    abfs_acc_name = os.getenv("ABFS_ACC_NAME", "")
+    abfs_key = os.getenv("ABFS_KEY", "")
+    abfs_protocol = os.getenv("ABFS_PROTOCOL", "")
+    abfs_container = os.getenv("ABFS_CONTAINER", "")
+
+    smtp_host = os.getenv("SMTP_HOST", "")
+    smtp_port = os.getenv("SMTP_PORT", "")
+    smtp_sender = os.getenv("SMTP_SENDER", "")
+    smtp_passwd = os.getenv("SMTP_PASSWD", "")
 
     @classmethod
     def from_args(cls, args) -> "Config":

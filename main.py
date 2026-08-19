@@ -157,6 +157,7 @@ def send_email(e: Exception):
     """
     Exception 내용을 메일로 발송
     """
+
     host = config.smtp_host
     port = config.smtp_port
     sender = config.smtp_sender

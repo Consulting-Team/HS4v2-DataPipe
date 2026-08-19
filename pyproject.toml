@@ -1,2 +1,11 @@
 [tool.pyright]
 typeCheckingMode = "standard"
+
+[project]
+name = "HS4v2_Datapipe"
+version = "1.0.1"
+description = "Data Pipe for HS4 v2.0"
+requires-python = ">=3.11"
+authors = [
+    {name = "J. Kim", email = "kjfootman@hanwha.com"}
+]
