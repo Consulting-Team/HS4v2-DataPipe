@@ -134,7 +134,9 @@ def optimize_table():
                 logger.info(
                     f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
                 )
-                logger.info(f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec")
+                logger.info(
+                    f"   - Remove Orphan Files: {perf_counter() - start:.2f} sec"
+                )
 
                 # 테이블 리프레시
                 start = perf_counter()

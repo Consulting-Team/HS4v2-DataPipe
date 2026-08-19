@@ -1,5 +1,6 @@
 """
 HS4 2.0 데이터 적재코드
+  - 일단위 원본데이터 취합하여 Impala에 업로드
 """
 
 import argparse
@@ -12,7 +13,6 @@ from datetime import date
 from email.message import EmailMessage
 from pathlib import Path
 from time import perf_counter
-from typing import Any
 
 import jm_schema
 import schema as schema_mod
@@ -22,9 +22,6 @@ from jm_logger import get_logger
 
 os.environ["POLARS_MAX_THREADS"] = "8"
 import polars as pl
-
-logger: Any = None
-config: Any = None
 
 base_path = (
     Path(sys.executable).parent

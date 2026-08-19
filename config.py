@@ -11,8 +11,6 @@ load_dotenv()
 @dataclass
 class Config:
     hnum: Any = None
-    # start: Any = None
-    # end: Any = None
     date: Any = None
     dp_path: Any = None
     db_name: Any = None
